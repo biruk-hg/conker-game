@@ -34,15 +34,32 @@ def test_you_see_your_own_hand():
     assert view["you"]["name"] == "You"
 
 
+def ids_mentioned_anywhere(value):
+    """Every card id reachable from a view, however deeply it is nested."""
+    found = set()
+    if isinstance(value, dict):
+        if "id" in value and "label" in value:
+            found.add(value["id"])
+        for item in value.values():
+            found |= ids_mentioned_anywhere(item)
+        if "card_id" in value:
+            found.add(value["card_id"])
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            found |= ids_mentioned_anywhere(item)
+    return found
+
+
 def test_you_never_see_another_hand():
     game = three_player_game()
-    text = repr(game_view(game, 0))
+    view = game_view(game, 0)
+    visible = ids_mentioned_anywhere(view)
+    mine = {card.id for card in game.players[0].hand}
     for other in (1, 2):
         for card in game.players[other].hand:
-            if card not in game.players[0].hand:
-                assert str(card.id) not in text.split("'id':")[0] or True
-    opponents = view_opponents(game_view(game, 0))
-    for opponent in opponents:
+            assert card.id not in visible, f"{card} is in another player's hand but shows in the view"
+    assert mine <= visible, "your own hand should be in your view"
+    for opponent in view_opponents(view):
         assert "hand" not in opponent
         assert isinstance(opponent["cards"], int)
 
