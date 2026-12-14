@@ -105,3 +105,89 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **Decision:** `extend_meld` joins the new cards onto the old ones and calls `make_meld` on the result. It has no rules of its own.
 - **Why:** every way to break a run (a gap, a wrong suit, an ace wrapping around) is already caught by `make_meld`. A second set of rules would have to be kept in step with the first.
 - **Also:** melds never change in place. A new `Meld` is returned and the old one is untouched, so a failed move cannot leave a half-changed meld behind.
+
+## D13. A turn is a small state machine
+
+```
+   DISCARD_ONLY  (starter's first turn)
+        |
+        v               +---------------------------+
+      DRAW  ----------> ACTION                      |
+        ^   take a card   | play melds, extend, swap |
+        |                 v                          |
+        +------------  discard  -------------------->+ (hand empty? -> OVER)
+```
+
+- **Decision:** the game always sits in one phase: `DISCARD_ONLY`, `DRAW`, `ACTION` or `OVER`. Each move says which phases it is allowed in.
+- **Why:** "draw is always required first, discard is always last" becomes one check (`_check_turn`) instead of flags scattered through the code. It also gives the web page a simple answer to "what can this player do right now?".
+
+## D14. Every move names the player making it
+
+- **Decision:** `game.discard(player, card)`, not `game.discard(card)`.
+- **Why:** the engine itself refuses moves from the wrong seat. Later, when a web server sits in front of it, nobody can cheat by sending a request for someone else's turn. Enforcing the rules in the engine means the server cannot forget to.
+
+## D15. The random generator is passed in
+
+- **Decision:** `Game.new(3, rng=random.Random(42))` deals the same game every time. If you pass nothing, it is random.
+- **Why:** tests need reproducible games. It will also let a finished game be replayed move by move later.
+
+## D16. The starter's first turn is discard-only  **[confirm]**
+
+- **Decision:** the player dealt 14 cards only discards on their first turn. They cannot go down first.
+- **Why:** you said they start "by getting rid of a card". Allowing a go-down on turn one is possible but unusual, and it is easy to allow later.
+
+## D17. Reshuffling and the empty-deck edge case  **[confirm]**
+
+- **Decision:** when the draw pile runs out, the discards are shuffled into a new draw pile, and the top discard stays as the new discard pile. If that leaves nothing to draw, the game ends with no winner.
+- **Why:** the top-card rule is your answer. The "no winner" ending is only for the rare case where every spare card is on the table. Without it the game would hang forever, and a server would hang with it.
+
+## D18. Check everything first, then change the game
+
+```
+   move arrives
+       |
+   1. is it your turn, right step?      \
+   2. are the melds legal?               } all checks, NO changes yet
+   3. do you hold those cards?           }
+   4. is there enough value (41)?       /
+       |
+   5. only now: move the cards
+```
+
+- **Decision:** every move does all its checking before it touches the game. If any check fails, an `IllegalMove` is raised and nothing has changed.
+- **Why:** a half-finished move is the worst kind of bug. If a player's hand lost three cards and then the move failed, the game would be broken for everyone. The tests prove it by taking a snapshot before a refused move and checking it is identical afterwards.
+
+## D19. The taken discard may be part of the melds you show  **[confirm]**
+
+- **Decision:** when you go down to take the discard, the taken card is added to your hand first, so the melds you show may use it.
+- **Why:** you said the taken card does not have to be part of the melds. I read that as "optional", not "forbidden". Letting you use it is also how most rummy-style games work. If your family rule is that it must stay in your hand, it is a small change in `take_discard`.
+
+## D20. The 41 points are counted in one go  **[confirm]**
+
+- **Decision:** the melds you show when you first go down must be worth 41 or more together. Smaller melds from earlier turns do not add up.
+- **Why:** your words were "the cards they reveal must add up to 41". After you are down, any legal meld is allowed whatever it is worth.
+
+## D21. Always keep a card to discard
+
+- **Decision:** after playing cards, your hand must still hold at least one non-joker card. The check is part of every move that removes cards.
+- **Why:** you told me the last card must be a discard and a joker can never be discarded. If the engine let you play your last card, the game could end without a discard. Checking after every move keeps that impossible.
+
+## D22. Table plays are open to every player who is down
+
+```
+   table:   [5H 6H 7H]  laid by Beth      Abe is down  ->  Abe may add 8H
+                                          Cy is NOT down -> Cy may not
+```
+
+- **Decision:** `extend_meld` and `swap_joker` work on any meld on the table, whoever laid it, as long as the player acting is down. The meld stays labelled with the player who laid it.
+- **Why:** that is your rule, including the part that makes laying extra melds a risk: your own melds can help your opponents.
+
+## D23. A joker swap gives you the joker
+
+- **Decision:** when you swap, the real card goes onto the table and the joker comes into your hand. The swap function returns the joker so it can be played straight away.
+- **Why:** a joker is valuable (it can fill any gap), and you told me the swapper takes it. One test plays the freed joker onto a run in the same turn.
+
+## D24. One shared check for "do you hold these cards?"
+
+- **Decision:** going down, extending and swapping all call the same `_require_held` helper.
+- **Why:** this rule has to be identical everywhere. When I added extend and swap, I moved the check out of the going-down code into a shared helper (the tests that already existed guarded against breaking it). This kind of tidy-up is called a refactor.
