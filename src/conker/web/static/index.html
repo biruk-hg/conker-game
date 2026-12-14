@@ -1,1 +1,141 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Conker</title></head><body><h1>ኮንከር</h1></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ኮንከር — Conker</title>
+<meta name="description" content="ኮንከር (Conker), a family card game, playable against the computer in your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Noto+Serif+Ethiopic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ───────────────── the title screen ───────────────── -->
+<section id="start" class="start">
+  <div class="start-inner">
+    <h1 class="wordmark" lang="am">ኮንከር</h1>
+    <p class="romanised">Conker</p>
+    <p class="pitch">
+      Get rid of every card you hold. Lay runs and fours of a kind on the table,
+      and throw the last one away.
+    </p>
+
+    <div class="seats">
+      <span class="seats-label">Players</span>
+      <div class="seat-buttons" role="radiogroup" aria-label="Number of players">
+        <button class="seat" role="radio" aria-checked="false" data-players="2">2</button>
+        <button class="seat is-chosen" role="radio" aria-checked="true" data-players="3">3</button>
+        <button class="seat" role="radio" aria-checked="false" data-players="4">4</button>
+        <button class="seat" role="radio" aria-checked="false" data-players="6">6</button>
+      </div>
+    </div>
+
+    <button id="deal" class="deal">Deal</button>
+    <p class="start-note">You play one seat. The rest are the computer.</p>
+
+    <details class="how">
+      <summary>How it is played</summary>
+      <div class="how-body">
+        <p><b>A run</b> is three or more cards of the same suit in a row: 5♦ 6♦ 7♦. The ace sits
+        at either end but the run never wraps round from king to ace.</p>
+        <p><b>Four of a kind</b> is one rank in all four suits: 9♠ 9♥ 9♦ 9♣.</p>
+        <p><b>Going down</b> is your first time laying melds, and they must be worth
+        <b>41 points</b> or more together. Royals are 10. The ace is 11 in a four of a kind or at
+        the top of a run, otherwise 1. A joker is worth nothing.</p>
+        <p><b>Each turn</b> you take a card, play what you like, then discard. You may only take
+        the discard before going down if taking it lets you go down that turn.</p>
+        <p><b>To win</b>, get rid of every card and finish by discarding. Your last card goes to
+        the pile, never to the table.</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<!-- ───────────────── the table ───────────────── -->
+<main id="table" class="table" hidden>
+
+  <header class="bar">
+    <h2 class="bar-mark" lang="am">ኮንከር</h2>
+    <div id="opponents" class="opponents"></div>
+    <button id="quit" class="ghost">New game</button>
+  </header>
+
+  <div class="felt">
+
+    <section class="piles" aria-label="Deck and discard pile">
+      <div class="pile">
+        <div id="deck" class="card card-back" role="img" aria-label="The deck">
+          <span id="deck-count" class="deck-count">0</span>
+        </div>
+        <span class="pile-label">Deck</span>
+      </div>
+      <div class="pile">
+        <div id="discard" class="pile-slot" aria-live="polite"></div>
+        <span class="pile-label">Discard</span>
+      </div>
+    </section>
+
+    <section class="melds-area" aria-label="Melds on the table">
+      <h3 class="area-title">On the table</h3>
+      <div id="melds" class="melds"></div>
+      <p id="melds-empty" class="area-empty">Nothing down yet.</p>
+    </section>
+
+  </div>
+
+  <section class="you" aria-label="Your hand and moves">
+    <div class="you-head">
+      <h3 class="area-title">Your hand <span id="hand-count" class="count"></span></h3>
+      <span id="down-badge" class="badge" hidden>Down</span>
+      <span id="selection" class="selection"></span>
+    </div>
+    <div id="hand" class="hand"></div>
+    <div id="controls" class="controls"></div>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </section>
+
+  <aside class="rail" aria-label="What has happened">
+    <h3 class="area-title">Moves</h3>
+    <ol id="log" class="log"></ol>
+  </aside>
+
+</main>
+
+<!-- ───────────────── the joker question ───────────────── -->
+<dialog id="joker" class="joker">
+  <form method="dialog" class="joker-inner">
+    <h3>What does the joker stand for?</h3>
+    <p id="joker-which" class="joker-which"></p>
+    <div class="joker-grid">
+      <label>Rank
+        <select id="joker-rank"></select>
+      </label>
+      <label>Suit
+        <select id="joker-suit">
+          <option value="S">♠ Spades</option>
+          <option value="H">♥ Hearts</option>
+          <option value="D">♦ Diamonds</option>
+          <option value="C">♣ Clubs</option>
+        </select>
+      </label>
+    </div>
+    <menu>
+      <button value="cancel" class="ghost">Cancel</button>
+      <button id="joker-ok" value="ok" class="deal small">Use it</button>
+    </menu>
+  </form>
+</dialog>
+
+<!-- ───────────────── the result ───────────────── -->
+<dialog id="result" class="result">
+  <div class="result-inner">
+    <p id="result-line" class="result-line"></p>
+    <button id="again" class="deal small">Play again</button>
+  </div>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

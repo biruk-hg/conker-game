@@ -149,3 +149,78 @@ def test_the_home_page_is_served(client):
     response = client.get("/")
     assert response.status_code == 200
     assert "conker" in response.text.lower()
+
+
+# ----- scoring a proposed set of melds without playing them ------------------------
+
+
+def test_check_scores_melds_without_changing_the_game(client):
+    body = new_game(client, players=2, seed=3)
+    gid = body["game_id"]
+    before = client.get(f"/api/games/{gid}").json()["view"]
+    hand = before["you"]["hand"]
+    response = client.post(f"/api/games/{gid}/check", json={"melds": [[{"card_id": hand[0]["id"]}]]})
+    assert response.status_code == 200, response.text
+    assert client.get(f"/api/games/{gid}").json()["view"] == before
+
+
+def test_check_explains_why_a_meld_is_not_legal(client):
+    body = new_game(client, players=2, seed=3)
+    gid = body["game_id"]
+    hand = body["view"]["you"]["hand"]
+    result = client.post(f"/api/games/{gid}/check", json={"melds": [[{"card_id": hand[0]["id"]}]]}).json()
+    assert result["ok"] is False
+    assert result["problem"]
+    assert result["total"] == 0
+
+
+def test_check_adds_up_a_legal_meld(client):
+    """Build a hand by hand so the arithmetic is checkable: J Q K A of hearts is 41."""
+    body = new_game(client, players=2, seed=3)
+    gid = body["game_id"]
+    session = games[gid]
+    from conker.cards import Card
+
+    hand = session.game.players[0].hand
+    royals = [Card(9001, "J", "H"), Card(9002, "Q", "H"), Card(9003, "K", "H"), Card(9004, "A", "H")]
+    hand.extend(royals)
+    result = client.post(
+        f"/api/games/{gid}/check",
+        json={"melds": [[{"card_id": card.id} for card in royals]]},
+    ).json()
+    assert result["ok"] is True
+    assert result["total"] == 41
+    assert result["enough_to_go_down"] is True
+    assert result["melds"][0]["kind"] == "run"
+
+
+def test_check_knows_you_do_not_need_41_once_you_are_down(client):
+    body = new_game(client, players=2, seed=3)
+    gid = body["game_id"]
+    games[gid].game.players[0].is_down = True
+    result = client.post(f"/api/games/{gid}/check", json={"melds": []}).json()
+    assert result["already_down"] is True
+
+
+def test_you_may_use_the_card_you_are_taking_in_the_melds_you_go_down_with(client):
+    """The discard you take is yours the moment you take it, so it may be in a meld."""
+    body = new_game(client, players=2, seed=3)
+    gid = body["game_id"]
+    session = games[gid]
+    from conker.cards import Card
+
+    game = session.game
+    game.phase = game.phase.__class__("draw")
+    game.current = 0
+    taken = Card(9100, "A", "H")
+    game.discard_pile.append(taken)
+    rest = [Card(9101, "J", "H"), Card(9102, "Q", "H"), Card(9103, "K", "H")]
+    game.players[0].hand.extend(rest)
+    response = move(
+        client,
+        gid,
+        action="take_discard",
+        melds=[[{"card_id": c.id} for c in rest + [taken]]],
+    )
+    assert response.status_code == 200, response.text
+    assert games[gid].game.players[0].is_down
