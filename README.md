@@ -130,17 +130,7 @@ policy that stops the page loading anything from anywhere else.
 | `docs/DECISIONS.md` | Why the code looks the way it does |
 | `docs/GIT_TOUR.md` | How to read this repository's history |
 | `docs/SAMPLE_GAME.txt` | One full game, printed by the simulator |
-| `blog/` | Short entries written as the project went along |
 | `src/hello.py` | The first thing that ran, in week 1 |
-
-## Roadmap
-
-1. Phase 0 — repository, tooling, the rules written down · **done**
-2. Phase 1 — rules engine, tests, simulator · **done**
-3. Phase 2 — web server, browser front end, deployment · **done**
-4. Phase 3 — real multiplayer: rooms, several people at once, a database
-5. Phase 4 — a computer opponent that plays well; accounts and hardening
-6. Phase 5 — automated checks on every push, a recorded demo
 
 ## License
 
