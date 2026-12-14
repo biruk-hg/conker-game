@@ -31,13 +31,13 @@ A meld is a group of cards laid face-up on the table.
 
 - **Run:** 3 or more consecutive cards of one suit, such as 8-7-6-5-4 of hearts. The order you lay them in does not matter. An Ace can be low (A-2-3) or high (Q-K-A). Runs never wrap around (K-A-2 is not a run).
 - **Four of a kind:** four cards of the same rank in four different suits. With several decks, a repeated suit does not count.
-- **Joker:** stands in for any card in a run or four of a kind. A joker can never be discarded.
+- **Joker:** stands in for any card in a run or four of a kind. A joker can be discarded only as your last card, which wins the game. At any other time it cannot be thrown away.
 
 ## A turn
 
 1. **Draw (always required):** take the top card of the draw pile, or take the top discard if the rules below allow it.
 2. **Play (optional):** go down, lay more melds, add to melds on the table, swap jokers.
-3. **Discard:** put exactly one non-joker card on the discard pile. Play passes clockwise.
+3. **Discard:** put exactly one card on the discard pile. It may not be a joker unless it is your last card, in which case discarding it wins. Play passes clockwise.
 
 ## Taking the top discard
 
@@ -70,4 +70,4 @@ These came up while writing the code and were not covered by the rules above. Ea
 2. When you go down to take the top discard, the card you take may be one of the cards in the melds you show.
 3. The 41 points must come from the melds shown in a single go. Points are not added up across turns.
 4. If no card can be drawn (the draw pile is empty and the discard pile has only its top card), the game ends with no winner.
-5. A player whose hand holds only jokers cannot discard. They can only play the jokers onto melds on the table, if they are down.
+5. A player holding one joker and nothing else discards it and wins. A player holding two jokers and nothing else cannot discard at all, and can only play them onto melds on the table if they are down.

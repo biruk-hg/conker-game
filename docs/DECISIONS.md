@@ -206,11 +206,11 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **How I know it does its job:** a one-off probe of 400 games counted the moves that succeeded: about 700 go-downs, 4,300 extensions, 370 joker swaps, 4,900 discard pickups, and every game ended with a winner.
 - **Limit:** the bot plays badly on purpose. It tests the engine, not strategy. The real computer opponent comes in Phase 4.
 
-## D26. Known gap: a hand of only jokers  **[confirm]**
+## D26. Known gap: a hand of only jokers  **[partly settled by D36]**
 
 - **The case:** if a player holds only jokers (both of them), they cannot discard, because a joker can never be discarded. If they are down they can play jokers onto runs on the table. If they are not down, they are stuck.
 - **What the engine does today:** nothing special. The player's discard is refused with a clear message. The 400 simulated games never reached this state because the bot plays its jokers.
-- **Options for later:** let such a player pass their turn, or let them discard a joker in this one case. This is your game, so it is your call. I did not want to invent a rule you never gave me.
+- **Settled since:** a single joker is now a legal discard and wins the game (D36). Two jokers and nothing else is still stuck, and still needs your ruling: pass the turn, or allow one joker to be discarded without winning?
 
 ## D27. The bot moved out of the tests and into the package
 
@@ -273,3 +273,11 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **The wordmark:** ኮንከር in Noto Serif Ethiopic, which is the typeface that exists for that script.
 - **The one piece of motion:** the deal. Everything else moves only in answer to a click, and all of it stops if the browser asks for reduced motion.
 - **A bug the design review found:** at 390px wide the title screen was still on the page underneath the table. `[hidden]` sets `display: none`, but any class with its own `display` beats it. The fix is one rule; the lesson is that the layout has to be looked at on a phone, not reasoned about.
+
+## D36. A joker can be discarded, but only to win
+
+- **The rule before:** a joker could never be discarded. That is what you told me first, and it is how the engine was built.
+- **What it broke:** a player who had laid everything else and was holding a single joker had won in every sense except the one the rules recognise. They could not discard, so they could not finish. The game had no way to end.
+- **The rule now:** a joker may be discarded when it is the last card in your hand, so the discard ends the game. At every other moment it still cannot be thrown away, and the refusal says so: *"a joker can only be discarded as your last card, to win the game."*
+- **What this also changed:** `_require_discardable` used to insist the hand keep a card that is not a joker. It now allows a hand to be left holding exactly one joker, because that joker is a legal discard.
+- **What it did not fix:** two jokers and nothing else. Neither one is the last card, so neither can go. This replaces D26 but does not close it — see the question at the end of that entry.
