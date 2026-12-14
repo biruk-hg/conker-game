@@ -57,3 +57,51 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **Decision:** the engine refuses fewer than 2 seats or more than 12.
 - **Why:** your 1-player game is you against the computer, and the computer takes a seat, so the engine always sees at least 2. The upper limit of 12 is a sanity limit, not one of your rules. It is one constant (`MAX_PLAYERS`) if you want it different.
 - **Note:** this treats the computer as a seat when counting decks.
+
+## D7. A joker says what it stands for
+
+```
+   Slot = the physical card  +  the card it counts as
+
+   5H     ->  Slot(5H, "5", "H")            counts as itself
+   JK     ->  Slot(JK, "6", "H")            a joker standing for the 6 of hearts
+```
+
+- **Decision:** melds are built from `Slot`s, not bare cards. A joker's slot names the rank and suit it stands for.
+- **Why:** the engine has to know what the joker is pretending to be. It needs that to check the meld is legal and to check a swap later: only the real 6 of hearts can replace a joker that stands for the 6 of hearts.
+- **Considered:** letting the engine guess where the joker goes. A joker next to a gap could be several cards, so guessing would silently pick one for the player.
+
+## D8. Melds sort themselves, so order does not matter
+
+- **Decision:** `make_meld` sorts a run low to high. It tries the ace as low (1), then as high (14), and keeps whichever makes the cards consecutive.
+- **Why:** you told me the order cards are laid in does not matter (8-7-6-5-4 is fine). Sorting also means the ace rule falls out for free: A-2-3 and Q-K-A work, and K-A-2 cannot, because no choice of ace makes it consecutive.
+- **Bonus:** adding a card to a run later needs no "which end?" input. The bigger group is simply sorted and checked again.
+
+## D9. One function decides what is legal
+
+- **Decision:** `make_meld` either returns a valid `Meld` or raises `InvalidMeld`. Nothing else builds a `Meld`.
+- **Why:** if a `Meld` object exists, it is legal. Later code never has to re-check. This is the "parse, don't validate" idea: do the checking once at the door.
+
+## D10. An ace is worth 11 or 1 depending on where it sits
+
+```
+   J  Q  K  A      ace is HIGH (after the king)    ->  10 + 10 + 10 + 11 = 41
+   A  2  3         ace is LOW  (before the two)    ->   1 +  2 +  3     =  6
+   A  A  A  A      four of a kind                  ->  11 x 4            = 44
+```
+
+- **Decision:** in a run, the ace is 11 if it is at the high end and 1 if it is at the low end. In a four of a kind it is always 11.
+- **Why:** this is your rule (11 when paired with K, Q or J or in a four of a kind, otherwise 1). In a run an ace can only be next to a king when it is at the high end, so "high end" and "paired with a king" mean the same thing.
+- **Edge cases the tests pin down:** `JH QH KH AH` is exactly 41 and `10H JH QH KH` is 40. That is where "41 or more" matters.
+
+## D11. A joker is worth 0 points
+
+- **Decision:** a joker counts as 0 toward the 41 check, but still fills a spot in a run or four of a kind.
+- **Why:** you answered "no" to "can a joker count toward the 41?" and I read that as 0. It also stops a player from reaching 41 mostly with wild cards.
+- **Change it:** one line in `meld_value`.
+
+## D12. Extending a run means checking the bigger run again
+
+- **Decision:** `extend_meld` joins the new cards onto the old ones and calls `make_meld` on the result. It has no rules of its own.
+- **Why:** every way to break a run (a gap, a wrong suit, an ace wrapping around) is already caught by `make_meld`. A second set of rules would have to be kept in step with the first.
+- **Also:** melds never change in place. A new `Meld` is returned and the old one is untouched, so a failed move cannot leave a half-changed meld behind.
