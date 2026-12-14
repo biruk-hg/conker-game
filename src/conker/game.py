@@ -11,11 +11,13 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Sequence
 
 from .cards import Card, build_deck, shuffled
-from .melds import Meld
+from .melds import InvalidMeld, Meld, Slot, make_meld, meld_value
 
 HAND_SIZE = 13
+DOWN_VALUE = 41
 
 
 class IllegalMove(Exception):
@@ -111,6 +113,49 @@ class Game:
         self.phase = Phase.ACTION
         return card
 
+    def take_discard(self, player: int, going_down: Sequence[Sequence[Slot]] = ()) -> Card:
+        """Take the top discard instead of drawing.
+
+        A player who is not down yet may only do this by going down at the same
+        time: `going_down` is the melds they show, worth 41 or more points.
+        The taken card joins their hand first, so it may be part of those melds.
+        """
+        self._check_turn(player, Phase.DRAW)
+        me = self.players[player]
+        if not self.discard_pile:
+            raise IllegalMove("the discard pile is empty")
+        top = self.discard_pile[-1]
+        pool = me.hand + [top]
+        laid = _build_melds(pool, going_down)
+        if not me.is_down:
+            if not laid:
+                raise IllegalMove(
+                    f"you can only take the discard by going down (melds worth {DOWN_VALUE} points or more); "
+                    "draw from the deck instead"
+                )
+            _require_value(laid)
+        # Every check has passed. From here on we change the game.
+        self.discard_pile.pop()
+        me.hand.append(top)
+        self._place(player, laid)
+        self.phase = Phase.ACTION
+        return top
+
+    def lay_melds(self, player: int, melds_to_lay: Sequence[Sequence[Slot]]) -> None:
+        """Put melds from your hand on the table.
+
+        The first time (going down) they must be worth 41 or more points together.
+        After that, any legal meld is fine.
+        """
+        self._check_turn(player, Phase.ACTION)
+        me = self.players[player]
+        if not melds_to_lay:
+            raise IllegalMove("no melds given")
+        laid = _build_melds(me.hand, melds_to_lay)
+        if not me.is_down:
+            _require_value(laid)
+        self._place(player, laid)
+
     def discard(self, player: int, card: Card) -> None:
         """End your turn by discarding one card. Discarding your last card wins."""
         self._check_turn(player, Phase.ACTION, Phase.DISCARD_ONLY)
@@ -139,6 +184,16 @@ class Game:
         if self.phase not in allowed:
             raise IllegalMove(f"you cannot do that now (it is the {self.phase.value} step)")
 
+    def _place(self, player: int, laid: list[Meld]) -> None:
+        """Move already-checked melds from a hand onto the table."""
+        me = self.players[player]
+        for meld in laid:
+            for card in meld.cards:
+                me.hand.remove(card)
+            self.table.append(PlacedMeld(player, meld))
+        if laid:
+            me.is_down = True
+
     def _reshuffle_discards(self) -> None:
         """Turn the discards into a new draw pile, keeping the top discard where it is."""
         if len(self.discard_pile) < 2:
@@ -146,3 +201,33 @@ class Game:
         top = self.discard_pile.pop()
         self.draw_pile = shuffled(self.discard_pile, self.rng)
         self.discard_pile = [top]
+
+
+def _build_melds(pool: list[Card], specs: Sequence[Sequence[Slot]]) -> list[Meld]:
+    """Check every meld is legal and uses only cards from `pool`. Changes nothing."""
+    built = []
+    for spec in specs:
+        try:
+            built.append(make_meld(spec))
+        except InvalidMeld as error:
+            raise IllegalMove(str(error)) from error
+    used = [card for meld in built for card in meld.cards]
+    if len(set(used)) != len(used):
+        raise IllegalMove("the same card cannot be used twice")
+    missing = [card for card in used if card not in pool]
+    if missing:
+        raise IllegalMove("you do not hold " + ", ".join(str(card) for card in missing))
+    _require_discardable(pool, used)
+    return built
+
+
+def _require_value(laid: list[Meld]) -> None:
+    total = sum(meld_value(meld) for meld in laid)
+    if total < DOWN_VALUE:
+        raise IllegalMove(f"going down needs at least {DOWN_VALUE} points; those melds are worth {total}")
+
+
+def _require_discardable(pool: list[Card], used: list[Card]) -> None:
+    """After playing `used`, the hand must still hold a non-joker card to discard."""
+    if not any(not card.is_joker for card in pool if card not in used):
+        raise IllegalMove("you must keep a card that is not a joker, to discard at the end of your turn")
