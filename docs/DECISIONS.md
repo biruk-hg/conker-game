@@ -171,3 +171,23 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 
 - **Decision:** after playing cards, your hand must still hold at least one non-joker card. The check is part of every move that removes cards.
 - **Why:** you told me the last card must be a discard and a joker can never be discarded. If the engine let you play your last card, the game could end without a discard. Checking after every move keeps that impossible.
+
+## D22. Table plays are open to every player who is down
+
+```
+   table:   [5H 6H 7H]  laid by Beth      Abe is down  ->  Abe may add 8H
+                                          Cy is NOT down -> Cy may not
+```
+
+- **Decision:** `extend_meld` and `swap_joker` work on any meld on the table, whoever laid it, as long as the player acting is down. The meld stays labelled with the player who laid it.
+- **Why:** that is your rule, including the part that makes laying extra melds a risk: your own melds can help your opponents.
+
+## D23. A joker swap gives you the joker
+
+- **Decision:** when you swap, the real card goes onto the table and the joker comes into your hand. The swap function returns the joker so it can be played straight away.
+- **Why:** a joker is valuable (it can fill any gap), and you told me the swapper takes it. One test plays the freed joker onto a run in the same turn.
+
+## D24. One shared check for "do you hold these cards?"
+
+- **Decision:** going down, extending and swapping all call the same `_require_held` helper.
+- **Why:** this rule has to be identical everywhere. When I added extend and swap, I moved the check out of the going-down code into a shared helper (the tests that already existed guarded against breaking it). This kind of tidy-up is called a refactor.
