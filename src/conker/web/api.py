@@ -32,7 +32,31 @@ from ..view import game_view
 
 HUMAN_SEAT = 0
 MAX_LOG_LINES = 200
+
+# The narrator writes about everyone in the third person ("Abe draws 7H"). The
+# human reads their own moves in the same log, where that comes out as "You
+# draws 7H". These are the only verbs the narrator starts a sentence with.
+SECOND_PERSON = {
+    "draws": "draw",
+    "takes": "take",
+    "discards": "discard",
+    "adds": "add",
+    "swaps": "swap",
+    "lays": "lay",
+    "goes": "go",
+    "wins": "win",
+    "holds": "hold",
+    "is": "are",
+}
 STATIC = Path(__file__).parent / "static"
+
+
+def in_your_voice(line: str, name: str) -> str:
+    """Rewrite the human's own moves from "You draws 7H" into "You draw 7H"."""
+    if name != "You" or not line.startswith("You "):
+        return line
+    head, _, rest = line[4:].partition(" ")
+    return f"You {SECOND_PERSON.get(head, head)} {rest}".rstrip()
 
 
 @dataclass
@@ -60,7 +84,11 @@ class Session:
                 return
 
     def reply(self) -> dict:
-        return {"view": game_view(self.game, HUMAN_SEAT), "log": self.log[-MAX_LOG_LINES:]}
+        name = self.game.players[HUMAN_SEAT].name
+        return {
+            "view": game_view(self.game, HUMAN_SEAT),
+            "log": [in_your_voice(line, name) for line in self.log[-MAX_LOG_LINES:]],
+        }
 
 
 games: dict[str, Session] = {}
@@ -145,8 +173,10 @@ def create_game(request: NewGame) -> dict:
     names = [request.name or "You"] + DEFAULT_NAMES[: request.players - 1]
     game = Game.new(request.players, names=names[: request.players], rng=rng)
     session = Session(game=game, rng=rng)
-    session.log.append(f"A new game for {request.players}. You are {names[0]}.")
-    session.log.append(f"{game.players[game.current].name} starts with 14 cards and may only discard.")
+    session.log.append(f"A new game for {request.players}.")
+    session.log.append(
+        f"First turn goes to {game.players[game.current].name}, who holds 14 cards and may only discard."
+    )
     session.let_the_computers_play()
     game_id = uuid.uuid4().hex
     games[game_id] = session

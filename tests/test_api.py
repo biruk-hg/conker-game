@@ -116,7 +116,7 @@ def test_the_log_says_what_happened(client):
         view = move(client, gid, action="draw").json()["view"]
     card = next(c for c in view["you"]["hand"] if not c["is_joker"])
     log = move(client, gid, action="discard", card_id=card["id"]).json()["log"]
-    assert any(f"discards {card['label']}" in line for line in log)
+    assert any(f"discard {card['label']}" in line for line in log)
 
 
 def test_no_response_ever_carries_another_players_cards(client):
@@ -224,3 +224,18 @@ def test_you_may_use_the_card_you_are_taking_in_the_melds_you_go_down_with(clien
     )
     assert response.status_code == 200, response.text
     assert games[gid].game.players[0].is_down
+
+
+def test_your_own_moves_are_written_in_the_second_person(client):
+    """"You draws 7H" is wrong English. The log must say "You draw 7H"."""
+    body = new_game(client, players=2, seed=3)
+    gid, view = body["game_id"], body["view"]
+    if view["phase"] == "draw":
+        view = move(client, gid, action="draw").json()["view"]
+    card = next(c for c in view["you"]["hand"] if not c["is_joker"])
+    log = move(client, gid, action="discard", card_id=card["id"]).json()["log"]
+    mine = [line for line in log if line.startswith("You ")]
+    assert mine, "your own moves should be in the log"
+    for line in mine:
+        assert " draws " not in line and " discards " not in line and " takes " not in line, line
+    assert any(line.startswith("You discard ") for line in mine)

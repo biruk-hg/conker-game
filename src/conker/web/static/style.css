@@ -21,8 +21,8 @@
   --chalk:        #d9e3de;
   --chalk-soft:   #8ca79c;
 
-  --card-w: 4.4rem;
-  --card-h: 6.3rem;
+  --card-w: 4rem;
+  --card-h: 5.8rem;
   --radius: 0.45rem;
 
   --sans: 'Archivo', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -79,8 +79,8 @@ button { font: inherit; cursor: pointer; }
   margin: .5rem 0 0;
   font-size: .95rem;
   font-weight: 500;
-  letter-spacing: .34em;
-  text-indent: .34em;
+  letter-spacing: .26em;
+  text-indent: .26em;
   color: var(--amber);
 }
 
@@ -236,8 +236,7 @@ button { font: inherit; cursor: pointer; }
 .felt {
   grid-area: felt;
   display: flex;
-  flex-direction: column;
-  gap: 1.3rem;
+  gap: 2.4rem;
   padding: 1.5rem 1.25rem .5rem;
   min-width: 0;
 }
@@ -253,7 +252,7 @@ button { font: inherit; cursor: pointer; }
 
 /* piles */
 
-.piles { display: flex; gap: 2rem; }
+.piles { display: flex; gap: 1.1rem; flex: none; align-self: flex-start; }
 
 .pile { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
 
@@ -270,7 +269,7 @@ button { font: inherit; cursor: pointer; }
 
 /* melds */
 
-.melds-area { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.melds-area { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 
 .melds {
   display: flex;
@@ -293,7 +292,7 @@ button { font: inherit; cursor: pointer; }
 }
 
 .meld-cards { display: flex; }
-.meld-cards .card:not(:first-child) { margin-left: -1.9rem; }
+.meld-cards .card:not(:first-child) { margin-left: -1.6rem; }
 
 .meld-foot {
   display: flex;
@@ -332,7 +331,7 @@ button { font: inherit; cursor: pointer; }
 }
 
 .card .rank { font-size: 1.05rem; line-height: 1; letter-spacing: -.02em; }
-.card .pip { font-size: 1.5rem; line-height: 1; text-align: right; }
+.card .pip { font-size: 1.75rem; line-height: 1; text-align: right; }
 .card.red { color: var(--brick); }
 
 .card.joker {
@@ -363,6 +362,7 @@ button { font: inherit; cursor: pointer; }
 }
 
 .deck-count {
+  text-align: center;
   font-size: 1.1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -534,6 +534,11 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
 
 /* ───────────────── narrow screens ───────────────── */
 
+@media (max-width: 70rem) {
+  .felt { flex-direction: column; gap: 1.2rem; }
+  .piles { align-self: auto; }
+}
+
 @media (max-width: 56rem) {
   .table {
     grid-template-columns: minmax(0, 1fr);
@@ -561,4 +566,66 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
     animation-duration: .001ms !important;
     transition-duration: .001ms !important;
   }
+}
+
+/* ───────────────── the going-down tray ───────────────── */
+
+.tray[hidden] { display: none; }
+
+.tray {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  flex-wrap: wrap;
+  margin: .4rem 0 .2rem;
+  padding: .6rem .8rem;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius);
+  background: rgba(232, 163, 61, .09);
+}
+
+.tray-label { font-size: .78rem; color: var(--amber); }
+
+.tray-melds { display: flex; gap: .7rem; flex-wrap: wrap; }
+
+.tray-meld {
+  display: flex;
+  cursor: pointer;
+  padding: .15rem;
+  border-radius: var(--radius);
+}
+
+.tray-meld .card:not(:first-child) { margin-left: -1.6rem; }
+.tray-meld:hover { background: rgba(0, 0, 0, .25); }
+
+.tray-total {
+  margin-left: auto;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────────── overlapped cards ─────────────────
+   In a meld the cards sit on top of one another, so only a strip down the
+   left of each one shows. The rank and the suit have to live in that strip or
+   the meld is unreadable: a row of four aces must show four suits.
+*/
+
+.meld-cards .card,
+.tray-meld .card {
+  justify-content: flex-start;
+  gap: .12rem;
+}
+
+.meld-cards .card .pip,
+.tray-meld .card .pip {
+  text-align: left;
+  font-size: 1.25rem;
+}
+
+.meld-cards .card .stands,
+.tray-meld .card .stands {
+  inset: auto auto .25rem .35rem;
+  text-align: left;
 }
