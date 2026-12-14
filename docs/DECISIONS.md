@@ -191,3 +191,23 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 
 - **Decision:** going down, extending and swapping all call the same `_require_held` helper.
 - **Why:** this rule has to be identical everywhere. When I added extend and swap, I moved the check out of the going-down code into a shared helper (the tests that already existed guarded against breaking it). This kind of tidy-up is called a refactor.
+
+## D25. Play hundreds of random games as a safety net
+
+```
+   bot: draw -> try to go down -> extend -> swap jokers -> discard
+        ^                                                    |
+        +----------------- repeat until someone wins --------+
+   after EVERY turn:  all cards present exactly once?  jokers still 2?
+```
+
+- **Decision:** a test plays seeded random games with a simple bot. After every turn it checks that no card vanished or was duplicated.
+- **Why:** hand-written tests only cover the situations I thought of. Random games wander into combinations nobody planned (two jokers on the table, a reshuffle in the middle of a game). If the engine has a hole, this is where it shows.
+- **How I know it does its job:** a one-off probe of 400 games counted the moves that succeeded: about 700 go-downs, 4,300 extensions, 370 joker swaps, 4,900 discard pickups, and every game ended with a winner.
+- **Limit:** the bot plays badly on purpose. It tests the engine, not strategy. The real computer opponent comes in Phase 4.
+
+## D26. Known gap: a hand of only jokers  **[confirm]**
+
+- **The case:** if a player holds only jokers (both of them), they cannot discard, because a joker can never be discarded. If they are down they can play jokers onto runs on the table. If they are not down, they are stuck.
+- **What the engine does today:** nothing special. The player's discard is refused with a clear message. The 400 simulated games never reached this state because the bot plays its jokers.
+- **Options for later:** let such a player pass their turn, or let them discard a joker in this one case. This is your game, so it is your call. I did not want to invent a rule you never gave me.
