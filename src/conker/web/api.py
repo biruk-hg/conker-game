@@ -25,8 +25,8 @@ from pydantic import BaseModel, Field
 
 from ..bots import play_turn
 from ..cards import Card
-from ..game import Game, IllegalMove, Phase
-from ..melds import InvalidMeld, Slot
+from ..game import DOWN_VALUE, Game, IllegalMove, Phase
+from ..melds import InvalidMeld, Slot, make_meld, meld_value
 from ..simulate import DEFAULT_NAMES, NarratedGame
 from ..view import game_view
 
@@ -95,15 +95,23 @@ class Move(BaseModel):
 # ----- turning what the browser sent into engine objects --------------------------
 
 
-def _card_in_hand(session: Session, card_id: int) -> Card:
+def _card_in_hand(session: Session, card_id: int, *, or_top_discard: bool = False) -> Card:
+    """Find a card the player is allowed to play.
+
+    Normally that means a card in their hand. While taking the discard it also
+    means the card being taken: it is theirs the moment they take it, so the
+    melds they go down with may use it.
+    """
     for card in session.game.players[HUMAN_SEAT].hand:
         if card.id == card_id:
             return card
+    if or_top_discard and session.game.discard_pile and session.game.discard_pile[-1].id == card_id:
+        return session.game.discard_pile[-1]
     raise HTTPException(400, "you are not holding that card")
 
 
-def _slot(session: Session, spec: SlotSpec) -> Slot:
-    card = _card_in_hand(session, spec.card_id)
+def _slot(session: Session, spec: SlotSpec, *, or_top_discard: bool = False) -> Slot:
+    card = _card_in_hand(session, spec.card_id, or_top_discard=or_top_discard)
     if not card.is_joker:
         return Slot.natural(card)
     if not spec.rank or not spec.suit:
@@ -114,8 +122,8 @@ def _slot(session: Session, spec: SlotSpec) -> Slot:
         raise HTTPException(400, str(problem)) from problem
 
 
-def _slots(session: Session, specs: list[SlotSpec]) -> list[Slot]:
-    return [_slot(session, spec) for spec in specs]
+def _slots(session: Session, specs: list[SlotSpec], *, or_top_discard: bool = False) -> list[Slot]:
+    return [_slot(session, spec, or_top_discard=or_top_discard) for spec in specs]
 
 
 # ----- the app ------------------------------------------------------------------
@@ -158,7 +166,9 @@ def make_move(game_id: str, move: Move) -> dict:
         if move.action == "draw":
             game.draw_from_deck(HUMAN_SEAT)
         elif move.action == "take_discard":
-            game.take_discard(HUMAN_SEAT, [_slots(session, spec) for spec in move.melds])
+            game.take_discard(
+                HUMAN_SEAT, [_slots(session, spec, or_top_discard=True) for spec in move.melds]
+            )
         elif move.action == "lay_melds":
             game.lay_melds(HUMAN_SEAT, [_slots(session, spec) for spec in move.melds])
         elif move.action == "extend":
@@ -181,6 +191,46 @@ def make_move(game_id: str, move: Move) -> dict:
         raise HTTPException(400, "there is no meld there") from None
     session.let_the_computers_play()
     return session.reply()
+
+
+class Proposal(BaseModel):
+    melds: list[list[SlotSpec]] = []
+
+
+@app.post("/api/games/{game_id}/check")
+def check_melds(game_id: str, proposal: Proposal) -> dict:
+    """Score a set of melds without playing them.
+
+    The browser needs to show "28 of the 41 you need" while you are still
+    choosing cards. It must not work that out for itself: the rules live in
+    Python, so the browser asks. This changes nothing about the game.
+    """
+    session = _session(game_id)
+    me = session.game.players[HUMAN_SEAT]
+    answer: dict = {
+        "ok": False,
+        "melds": [],
+        "total": 0,
+        "already_down": me.is_down,
+        "enough_to_go_down": False,
+        "problem": None,
+    }
+    if not proposal.melds:
+        answer["problem"] = "pick at least three cards"
+        return answer
+    try:
+        built = [make_meld(_slots(session, spec, or_top_discard=True)) for spec in proposal.melds]
+    except InvalidMeld as problem:
+        answer["problem"] = str(problem)
+        return answer
+    except HTTPException as problem:
+        answer["problem"] = problem.detail
+        return answer
+    answer["melds"] = [{"kind": meld.kind, "value": meld_value(meld)} for meld in built]
+    answer["total"] = sum(entry["value"] for entry in answer["melds"])
+    answer["ok"] = True
+    answer["enough_to_go_down"] = answer["total"] >= DOWN_VALUE
+    return answer
 
 
 @app.get("/")
