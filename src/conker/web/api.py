@@ -32,6 +32,31 @@ from ..view import game_view
 
 HUMAN_SEAT = 0
 MAX_LOG_LINES = 200
+# Games live in memory. Without a ceiling, anyone could press Deal in a loop
+# until the machine ran out of memory, so the oldest game is dropped when a new
+# one would take us over. Phase 2 moves them into a database.
+MAX_GAMES = 500
+
+# Told to the browser on every response. The page loads nothing but its own
+# files and the fonts, talks to nobody else, and may not be put in a frame on
+# somebody else's site.
+CONTENT_SECURITY_POLICY = "; ".join([
+    "default-src 'self'",
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "script-src 'self'",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+])
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "geolocation=(), microphone=(), camera=()",
+}
 
 # The narrator writes about everyone in the third person ("Abe draws 7H"). The
 # human reads their own moves in the same log, where that comes out as "You
@@ -92,6 +117,13 @@ class Session:
 
 
 games: dict[str, Session] = {}
+
+
+def remember(game_id: str, session: Session) -> None:
+    """Keep a game, forgetting the oldest if we are already holding too many."""
+    while len(games) >= MAX_GAMES:
+        games.pop(next(iter(games)))
+    games[game_id] = session
 
 
 # ----- what the browser may send ------------------------------------------------
@@ -179,7 +211,7 @@ def create_game(request: NewGame) -> dict:
     )
     session.let_the_computers_play()
     game_id = uuid.uuid4().hex
-    games[game_id] = session
+    remember(game_id, session)
     return {"game_id": game_id, "seed": seed, **session.reply()}
 
 
@@ -261,6 +293,20 @@ def check_melds(game_id: str, proposal: Proposal) -> dict:
     answer["ok"] = True
     answer["enough_to_go_down"] = answer["total"] >= DOWN_VALUE
     return answer
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    for header, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(header, value)
+    return response
+
+
+@app.get("/healthz")
+def health() -> dict:
+    """The host asks this to find out whether the app is alive."""
+    return {"ok": True, "games": len(games)}
 
 
 @app.get("/")
