@@ -102,6 +102,56 @@ def make_meld(slots: Sequence[Slot]) -> Meld:
     return _make_run(slots)
 
 
+def meld_value(meld: Meld) -> int:
+    """How many points a meld is worth toward going down.
+
+    Jokers are worth 0. An ace is worth 11 in a four of a kind and at the high
+    end of a run (next to a king), and 1 at the low end of a run (next to a two).
+    """
+    total = 0
+    for position, slot in enumerate(meld.slots):
+        if slot.card.is_joker:
+            continue
+        ace_is_high = meld.kind == SET or meld.numbers[position] == ACE_HIGH
+        total += _points(slot.rank, ace_is_high)
+    return total
+
+
+def extend_meld(meld: Meld, additions: Sequence[Slot]) -> Meld:
+    """A bigger run made by adding cards at either end. The old meld is untouched."""
+    if meld.kind != RUN:
+        raise InvalidMeld("only runs can be extended; a four of a kind is already full")
+    if not additions:
+        raise InvalidMeld("there is nothing to add")
+    try:
+        return make_meld(meld.slots + tuple(additions))
+    except InvalidMeld as error:
+        raise InvalidMeld(f"those cards do not extend {meld}: {error}") from error
+
+
+def swap_joker(meld: Meld, position: int, real_card: Card) -> tuple[Meld, Card]:
+    """Put the real card where a joker stands. Returns the new meld and the freed joker."""
+    if not 0 <= position < len(meld.slots):
+        raise InvalidMeld("there is no such position in that meld")
+    slot = meld.slots[position]
+    if not slot.card.is_joker:
+        raise InvalidMeld(f"{slot.card} is not a joker")
+    if real_card.is_joker:
+        raise InvalidMeld("a joker can only be replaced by a real card")
+    if (real_card.rank, real_card.suit) != (slot.rank, slot.suit):
+        raise InvalidMeld(f"that joker stands for {slot.rank}{slot.suit}, not {real_card}")
+    replaced = meld.slots[:position] + (Slot.natural(real_card),) + meld.slots[position + 1 :]
+    return make_meld(replaced), slot.card
+
+
+def _points(rank: str, ace_is_high: bool) -> int:
+    if rank == "A":
+        return 11 if ace_is_high else 1
+    if rank in ("J", "Q", "K"):
+        return 10
+    return int(rank)
+
+
 def _make_set(slots: tuple[Slot, ...]) -> Meld:
     if len(slots) != SET_SIZE or len({slot.suit for slot in slots}) != SET_SIZE:
         raise InvalidMeld("a four of a kind needs exactly 4 cards of the same rank in 4 different suits")
