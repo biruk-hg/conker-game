@@ -1,0 +1,641 @@
+/* ኮንከር — the table.
+
+   The surface is a deep pine green with a faint woven texture, because this
+   game came off a family table and not out of a casino. Cards are warm paper.
+   There is one accent, a lamplight amber, and it means exactly two things:
+   it is your turn, or this is what you have picked up. Nothing is amber for
+   decoration.
+*/
+
+:root {
+  --table:        #1c3a32;
+  --table-deep:   #132a24;
+  --table-edge:   #0d1f1a;
+  --paper:        #f6f1e7;
+  --paper-shade:  #e3dccd;
+  --ink:          #1a1a18;
+  --ink-soft:     #5c5a52;
+  --amber:        #e8a33d;
+  --amber-deep:   #b8761f;
+  --brick:        #b33a2b;
+  --chalk:        #d9e3de;
+  --chalk-soft:   #8ca79c;
+
+  --card-w: 4rem;
+  --card-h: 5.8rem;
+  --radius: 0.45rem;
+
+  --sans: 'Archivo', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --ethiopic: 'Noto Serif Ethiopic', 'Abyssinica SIL', Nyala, serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* A `display` rule in a class beats the `hidden` attribute, so a hidden
+   section keeps showing. This has to win. */
+[hidden] { display: none !important; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--sans);
+  color: var(--chalk);
+  background-color: var(--table);
+  /* the weave: two faint diagonals, nothing more */
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.022) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.05) 0 2px, transparent 2px 5px),
+    radial-gradient(130% 95% at 50% 0%, var(--table) 38%, var(--table-deep) 78%, var(--table-edge) 100%);
+}
+
+button { font: inherit; cursor: pointer; }
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* ───────────────── title screen ───────────────── */
+
+.start {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1.25rem;
+}
+
+.start-inner { max-width: 32rem; text-align: center; }
+
+.wordmark {
+  font-family: var(--ethiopic);
+  font-weight: 700;
+  font-size: clamp(4rem, 17vw, 8.5rem);
+  line-height: .9;
+  margin: 0;
+  color: var(--paper);
+  letter-spacing: .01em;
+  text-shadow: 0 .06em 0 rgba(0,0,0,.35);
+}
+
+.romanised {
+  margin: .5rem 0 0;
+  font-size: .95rem;
+  font-weight: 500;
+  letter-spacing: .26em;
+  text-indent: .26em;
+  color: var(--amber);
+}
+
+.pitch {
+  margin: 1.6rem auto 2.2rem;
+  max-width: 27rem;
+  font-size: 1.06rem;
+  line-height: 1.6;
+  color: var(--chalk);
+}
+
+.seats { margin-bottom: 1.6rem; }
+
+.seats-label {
+  display: block;
+  margin-bottom: .6rem;
+  font-size: .9rem;
+  color: var(--chalk-soft);
+}
+
+.seat-buttons { display: flex; gap: .5rem; justify-content: center; }
+
+.seat {
+  width: 3rem; height: 3rem;
+  border: 1px solid rgba(217,227,222,.28);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--chalk);
+  font-size: 1.05rem;
+  font-weight: 500;
+  transition: border-color .15s, color .15s, background-color .15s;
+}
+
+.seat:hover { border-color: var(--chalk); }
+
+.seat.is-chosen {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--table-deep);
+  font-weight: 700;
+}
+
+.deal {
+  padding: .85rem 2.6rem;
+  border: 0;
+  border-radius: 2rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: .01em;
+  transition: transform .12s, background-color .15s;
+}
+
+.deal:hover { background: #fff; transform: translateY(-1px); }
+.deal:active { transform: translateY(0); }
+.deal.small { padding: .6rem 1.6rem; font-size: .95rem; }
+
+.start-note {
+  margin: 1rem 0 0;
+  font-size: .88rem;
+  color: var(--chalk-soft);
+}
+
+.how {
+  margin-top: 3rem;
+  text-align: left;
+  border-top: 1px solid rgba(217,227,222,.16);
+  padding-top: 1rem;
+}
+
+.how summary {
+  cursor: pointer;
+  font-size: .95rem;
+  color: var(--chalk-soft);
+  list-style: none;
+}
+
+.how summary::-webkit-details-marker { display: none; }
+.how summary::before { content: '+ '; color: var(--amber); }
+.how[open] summary::before { content: '– '; }
+.how summary:hover { color: var(--chalk); }
+
+.how-body { font-size: .92rem; line-height: 1.65; color: var(--chalk); max-width: 34rem; }
+.how-body p { margin: .9rem 0; }
+.how-body b { color: var(--paper); font-weight: 600; }
+
+/* ───────────────── table layout ───────────────── */
+
+.table {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15.5rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'bar   bar'
+    'felt  rail'
+    'you   rail';
+  gap: 0 1px;
+}
+
+.bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: .7rem 1.25rem;
+  background: rgba(0,0,0,.22);
+  border-bottom: 1px solid rgba(0,0,0,.3);
+}
+
+.bar-mark {
+  font-family: var(--ethiopic);
+  font-size: 1.5rem;
+  font-weight: 500;
+  margin: 0;
+  color: var(--paper);
+}
+
+.opponents { display: flex; gap: .5rem; flex: 1; flex-wrap: wrap; }
+
+.opponent {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+  padding: .3rem .7rem;
+  border: 1px solid rgba(217,227,222,.2);
+  border-radius: 1rem;
+  font-size: .88rem;
+  background: rgba(0,0,0,.15);
+}
+
+.opponent.is-turn {
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.opponent .cards { color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+.opponent.is-turn .cards { color: var(--amber-deep); }
+.opponent .down { color: var(--amber); font-size: .78rem; }
+
+.ghost {
+  padding: .35rem .9rem;
+  border: 1px solid rgba(217,227,222,.3);
+  border-radius: 1rem;
+  background: transparent;
+  color: var(--chalk);
+  font-size: .85rem;
+}
+
+.ghost:hover { border-color: var(--chalk); background: rgba(255,255,255,.05); }
+
+.felt {
+  grid-area: felt;
+  display: flex;
+  gap: 2.4rem;
+  padding: 1.5rem 1.25rem .5rem;
+  min-width: 0;
+}
+
+.area-title {
+  margin: 0 0 .55rem;
+  font-size: .82rem;
+  font-weight: 500;
+  color: var(--chalk-soft);
+}
+
+.count { color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+
+/* piles */
+
+.piles { display: flex; gap: 1.1rem; flex: none; align-self: flex-start; }
+
+.pile { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+
+.pile-label { font-size: .78rem; color: var(--chalk-soft); }
+
+.pile-slot {
+  width: var(--card-w);
+  height: var(--card-h);
+  border: 1px dashed rgba(217,227,222,.26);
+  border-radius: var(--radius);
+  display: grid;
+  place-items: center;
+}
+
+/* melds */
+
+/* With one meld down, a table pinned to the top looks like a bug. Centre it. */
+.melds-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.melds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-content: flex-start;
+  overflow-y: auto;
+  padding-bottom: .5rem;
+}
+
+.meld {
+  display: flex;
+  padding: .45rem .5rem .5rem;
+  border: 1px solid rgba(217,227,222,.16);
+  border-radius: var(--radius);
+  background: rgba(0,0,0,.16);
+  flex-direction: column;
+  gap: .3rem;
+  transition: border-color .15s;
+}
+
+.meld-cards { display: flex; }
+.meld-cards .card:not(:first-child) { margin-left: -1.6rem; }
+
+.meld-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: .8rem;
+  font-size: .72rem;
+  color: var(--chalk-soft);
+}
+
+.meld-foot .worth { font-variant-numeric: tabular-nums; }
+
+/* a meld you could add to right now gets a hairline, which is information */
+.meld.can-take { border-color: var(--amber); cursor: pointer; }
+.meld.can-take:hover { background: rgba(232,163,61,.1); }
+.meld.can-take .meld-foot { color: var(--amber); }
+
+.area-empty { margin: 0; font-size: .88rem; color: var(--chalk-soft); font-style: italic; }
+
+/* ───────────────── cards ───────────────── */
+
+.card {
+  width: var(--card-w);
+  height: var(--card-h);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 12px -6px rgba(0,0,0,.5);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: .3rem .35rem;
+  font-weight: 600;
+  user-select: none;
+  position: relative;
+  flex: none;
+}
+
+.card .rank { font-size: 1.05rem; line-height: 1; letter-spacing: -.02em; }
+.card .pip { font-size: 1.75rem; line-height: 1; text-align: right; }
+.card.red { color: var(--brick); }
+
+.card.joker {
+  background: linear-gradient(170deg, var(--amber) 0%, var(--amber-deep) 100%);
+  color: #2a1a05;
+}
+
+.card.joker .rank { font-size: .95rem; }
+.card.joker .pip { font-size: 1.1rem; }
+
+.card .stands {
+  position: absolute;
+  inset: auto .3rem .3rem;
+  font-size: .62rem;
+  font-weight: 500;
+  color: rgba(42,26,5,.75);
+  text-align: center;
+}
+
+.card-back {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.08) 0 3px, transparent 3px 7px),
+    linear-gradient(170deg, #27554a 0%, #1a3b33 100%);
+  border: 1px solid rgba(217,227,222,.2);
+  color: var(--chalk);
+  display: grid;
+  place-items: center;
+}
+
+.deck-count {
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--chalk);
+}
+
+/* ───────────────── your hand ───────────────── */
+
+.you {
+  grid-area: you;
+  padding: .5rem 1.25rem 1.25rem;
+  min-width: 0;
+}
+
+.you-head { display: flex; align-items: center; gap: .75rem; }
+
+.badge {
+  padding: .12rem .55rem;
+  border: 1px solid var(--amber);
+  border-radius: 1rem;
+  color: var(--amber);
+  font-size: .72rem;
+  font-weight: 600;
+  margin-bottom: .55rem;
+}
+
+.selection {
+  margin: 0 0 .55rem auto;
+  font-size: .82rem;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem;
+  min-height: var(--card-h);
+  padding-top: .55rem;
+}
+
+.hand .card {
+  cursor: pointer;
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+
+.hand .card:hover { transform: translateY(-.3rem); }
+
+.hand .card.picked {
+  transform: translateY(-.55rem);
+  box-shadow: 0 0 0 2px var(--amber), 0 10px 18px -8px rgba(0,0,0,.6);
+}
+
+/* the one piece of motion: the deal */
+@keyframes deal-in {
+  from { opacity: 0; transform: translate(-9rem, -7rem) rotate(-12deg); }
+  to   { opacity: 1; transform: none; }
+}
+
+.hand.dealing .card {
+  animation: deal-in .34s cubic-bezier(.2,.75,.3,1) backwards;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.act {
+  padding: .6rem 1.2rem;
+  border: 1px solid var(--paper);
+  border-radius: 2rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: .95rem;
+  font-weight: 600;
+  transition: background-color .15s, transform .12s;
+}
+
+.act:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+
+.act.secondary {
+  background: transparent;
+  color: var(--chalk);
+  border-color: rgba(217,227,222,.35);
+}
+
+.act.secondary:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--chalk); }
+
+.act:disabled { opacity: .35; cursor: not-allowed; }
+
+.message {
+  margin: .9rem 0 0;
+  min-height: 1.3em;
+  font-size: .92rem;
+  color: var(--chalk-soft);
+}
+
+.message.bad { color: var(--amber); }
+
+/* ───────────────── move log ───────────────── */
+
+.rail {
+  grid-area: rail;
+  padding: 1.5rem 1.1rem;
+  background: rgba(0,0,0,.2);
+  border-left: 1px solid rgba(0,0,0,.3);
+  overflow-y: auto;
+  max-height: calc(100vh - 3.4rem);
+}
+
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: .82rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: .55rem;
+}
+
+.log li { color: var(--chalk-soft); }
+.log li:last-child { color: var(--chalk); }
+.log li.turn { color: var(--chalk-soft); border-top: 1px solid rgba(217,227,222,.14); padding-top: .55rem; }
+.log li.mine { color: var(--amber); }
+
+/* ───────────────── dialogs ───────────────── */
+
+dialog {
+  border: 0;
+  border-radius: .7rem;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  max-width: 24rem;
+}
+
+dialog::backdrop { background: rgba(10,22,18,.75); }
+
+.joker-inner, .result-inner { padding: 1.5rem; }
+
+.joker-inner h3 { margin: 0 0 .4rem; font-size: 1.1rem; }
+.joker-which { margin: 0 0 1.1rem; font-size: .9rem; color: var(--ink-soft); }
+
+.joker-grid { display: flex; gap: .8rem; margin-bottom: 1.3rem; }
+.joker-grid label { flex: 1; font-size: .82rem; color: var(--ink-soft); }
+
+.joker-grid select {
+  display: block;
+  width: 100%;
+  margin-top: .3rem;
+  padding: .45rem;
+  font: inherit;
+  border: 1px solid var(--paper-shade);
+  border-radius: .3rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+dialog menu { display: flex; gap: .6rem; justify-content: flex-end; margin: 0; padding: 0; }
+dialog .ghost { border-color: var(--paper-shade); color: var(--ink-soft); }
+dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
+
+.result-inner { text-align: center; }
+.result-line { margin: 0 0 1.2rem; font-size: 1.15rem; font-weight: 600; }
+
+/* ───────────────── narrow screens ───────────────── */
+
+@media (max-width: 70rem) {
+  .felt { flex-direction: column; gap: 1.2rem; }
+  .piles { align-self: auto; }
+}
+
+@media (max-width: 56rem) {
+  .table {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'bar' 'felt' 'you' 'rail';
+    grid-template-rows: auto auto auto auto;
+  }
+  .rail {
+    border-left: 0;
+    border-top: 1px solid rgba(0,0,0,.3);
+    max-height: 14rem;
+  }
+  :root { --card-w: 3.6rem; --card-h: 5.2rem; }
+  .meld-cards .card:not(:first-child) { margin-left: -1.5rem; }
+}
+
+@media (max-width: 30rem) {
+  :root { --card-w: 3rem; --card-h: 4.4rem; }
+  .hand { gap: .2rem; }
+  .card .rank { font-size: .9rem; }
+  .card .pip { font-size: 1.15rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+/* ───────────────── the going-down tray ───────────────── */
+
+.tray {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  flex-wrap: wrap;
+  margin: .4rem 0 .2rem;
+  padding: .6rem .8rem;
+  border: 1px solid var(--amber);
+  border-radius: var(--radius);
+  background: rgba(232, 163, 61, .09);
+}
+
+.tray-label { font-size: .78rem; color: var(--amber); }
+
+.tray-melds { display: flex; gap: .7rem; flex-wrap: wrap; }
+
+.tray-meld {
+  display: flex;
+  cursor: pointer;
+  padding: .15rem;
+  border-radius: var(--radius);
+}
+
+.tray-meld .card:not(:first-child) { margin-left: -1.6rem; }
+.tray-meld:hover { background: rgba(0, 0, 0, .25); }
+
+.tray-total {
+  margin-left: auto;
+  font-size: .85rem;
+  font-weight: 600;
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────────── overlapped cards ─────────────────
+   In a meld the cards sit on top of one another, so only a strip down the
+   left of each one shows. The rank and the suit have to live in that strip or
+   the meld is unreadable: a row of four aces must show four suits.
+*/
+
+.meld-cards .card,
+.tray-meld .card {
+  justify-content: flex-start;
+  gap: .12rem;
+}
+
+.meld-cards .card .pip,
+.tray-meld .card .pip {
+  text-align: left;
+  font-size: 1.25rem;
+}
+
+.meld-cards .card .stands,
+.tray-meld .card .stands {
+  inset: auto auto .25rem .35rem;
+  text-align: left;
+}

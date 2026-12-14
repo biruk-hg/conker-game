@@ -1,0 +1,10 @@
+# A free deployment on Render. In Render: New > Blueprint, point it at this
+# repository, and it reads this file. Nothing else to configure.
+services:
+  - type: web
+    name: conker
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: true
