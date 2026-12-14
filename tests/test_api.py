@@ -142,7 +142,7 @@ def test_no_response_ever_carries_another_players_cards(client):
             if seat == 0:
                 continue
             for card in player.hand:
-                assert card["id"] if False else card.id not in shown
+                assert card.id not in shown, f"{card} belongs to {player.name} but was sent to you"
 
 
 def test_the_home_page_is_served(client):
