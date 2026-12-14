@@ -47,7 +47,8 @@
         <p><b>Each turn</b> you take a card, play what you like, then discard. You may only take
         the discard before going down if taking it lets you go down that turn.</p>
         <p><b>To win</b>, get rid of every card and finish by discarding. Your last card goes to
-        the pile, never to the table.</p>
+        the pile, never to the table. A joker may be discarded only as that last card.</p>
+        <p><b>Your hand is yours.</b> Drag the cards to put them in whatever order you like.</p>
       </div>
     </details>
   </div>
@@ -58,13 +59,17 @@
 
   <header class="bar">
     <h2 class="bar-mark" lang="am">ኮንከር</h2>
-    <div id="opponents" class="opponents"></div>
+    <p id="turn-note" class="turn-note" aria-live="polite"></p>
+    <button id="sort" class="ghost">Sort my hand</button>
     <button id="quit" class="ghost">New game</button>
   </header>
 
-  <div class="felt">
+  <div id="felt" class="felt">
+    <!-- opponents and each player's melds are placed around the table by app.js -->
+    <div id="seats" class="layer"></div>
+    <div id="tableaux" class="layer"></div>
 
-    <section class="piles" aria-label="Deck and discard pile">
+    <div class="middle">
       <div class="pile">
         <div id="deck" class="card card-back" role="img" aria-label="The deck">
           <span id="deck-count" class="deck-count">0</span>
@@ -75,14 +80,7 @@
         <div id="discard" class="pile-slot" aria-live="polite"></div>
         <span class="pile-label">Discard</span>
       </div>
-    </section>
-
-    <section class="melds-area" aria-label="Melds on the table">
-      <h3 class="area-title">On the table</h3>
-      <div id="melds" class="melds"></div>
-      <p id="melds-empty" class="area-empty">Nothing down yet.</p>
-    </section>
-
+    </div>
   </div>
 
   <section class="you" aria-label="Your hand and moves">

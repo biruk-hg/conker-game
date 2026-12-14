@@ -23,6 +23,10 @@
 
   --card-w: 4rem;
   --card-h: 5.8rem;
+  --meld-card-w: 2.9rem;
+  --meld-card-h: 4.2rem;
+  --back-w: 2.2rem;
+  --back-h: 3.2rem;
   --radius: 0.45rem;
 
   --sans: 'Archivo', 'Helvetica Neue', Helvetica, Arial, sans-serif;
@@ -172,7 +176,13 @@ button { font: inherit; cursor: pointer; }
 .how-body p { margin: .9rem 0; }
 .how-body b { color: var(--paper); font-weight: 600; }
 
-/* ───────────────── table layout ───────────────── */
+/* ───────────────── table layout ─────────────────
+   The felt is a real table seen from above: the deck and the discard sit in
+   the middle, the players sit round the edge, and the melds a player has laid
+   sit between them and the middle, so you can see at a glance whose they are.
+   app.js works the positions out from the size of the felt, because the number
+   of seats changes.
+*/
 
 .table {
   min-height: 100vh;
@@ -190,7 +200,7 @@ button { font: inherit; cursor: pointer; }
   grid-area: bar;
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  gap: 1rem;
   padding: .7rem 1.25rem;
   background: rgba(0,0,0,.22);
   border-bottom: 1px solid rgba(0,0,0,.3);
@@ -204,27 +214,8 @@ button { font: inherit; cursor: pointer; }
   color: var(--paper);
 }
 
-.opponents { display: flex; gap: .5rem; flex: 1; flex-wrap: wrap; }
-
-.opponent {
-  display: flex;
-  align-items: baseline;
-  gap: .45rem;
-  padding: .3rem .7rem;
-  border: 1px solid rgba(217,227,222,.2);
-  border-radius: 1rem;
-  font-size: .88rem;
-  background: rgba(0,0,0,.15);
-}
-
-.opponent.is-turn {
-  border-color: var(--amber);
-  color: var(--amber);
-}
-
-.opponent .cards { color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
-.opponent.is-turn .cards { color: var(--amber-deep); }
-.opponent .down { color: var(--amber); font-size: .78rem; }
+.turn-note { flex: 1; margin: 0; font-size: .88rem; color: var(--chalk-soft); }
+.turn-note.is-you { color: var(--amber); }
 
 .ghost {
   padding: .35rem .9rem;
@@ -233,17 +224,55 @@ button { font: inherit; cursor: pointer; }
   background: transparent;
   color: var(--chalk);
   font-size: .85rem;
+  white-space: nowrap;
 }
 
 .ghost:hover { border-color: var(--chalk); background: rgba(255,255,255,.05); }
 
 .felt {
   grid-area: felt;
-  display: flex;
-  gap: 2.4rem;
-  padding: 1.5rem 1.25rem .5rem;
-  min-width: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  grid-template-rows: 1fr auto 1fr;
+  grid-template-areas:
+    'tl t  tr'
+    'l  m  r'
+    'bl b  br';
+  gap: .4rem;
+  padding: .8rem;
+  min-height: 26rem;
+  margin: 1rem 1.25rem .25rem;
+  border-radius: 46% / 36%;
+  background:
+    radial-gradient(120% 120% at 50% 42%, rgba(255,255,255,.045) 0%, transparent 62%),
+    rgba(0,0,0,.14);
+  box-shadow: inset 0 0 0 1px rgba(217,227,222,.1), inset 0 0 3rem rgba(0,0,0,.3);
+  overflow: hidden;
 }
+
+/* #seats holds the eight cells round the edge; it is `display: contents` so
+   the cells themselves land in the grid rather than inside a wrapper. */
+.layer { display: contents; }
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* In every cell the player sits on the outside and their melds on the inside,
+   nearer the middle of the table. */
+.cell.at-t, .cell.at-tl, .cell.at-tr { justify-content: flex-start; }
+.cell.at-b, .cell.at-bl, .cell.at-br { justify-content: flex-end; flex-direction: column-reverse; }
+.cell.at-l { flex-direction: row; justify-content: flex-start; }
+.cell.at-r { flex-direction: row-reverse; justify-content: flex-start; }
+
+.player { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
 
 .area-title {
   margin: 0 0 .55rem;
@@ -254,13 +283,18 @@ button { font: inherit; cursor: pointer; }
 
 .count { color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
 
-/* piles */
+/* the middle: deck and discard */
 
-.piles { display: flex; gap: 1.1rem; flex: none; align-self: flex-start; }
+.middle {
+  grid-area: m;
+  align-self: center;
+  justify-self: center;
+  display: flex;
+  gap: 1.1rem;
+}
 
-.pile { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
-
-.pile-label { font-size: .78rem; color: var(--chalk-soft); }
+.pile { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.pile-label { font-size: .72rem; color: var(--chalk-soft); }
 
 .pile-slot {
   width: var(--card-w);
@@ -271,57 +305,104 @@ button { font: inherit; cursor: pointer; }
   place-items: center;
 }
 
-/* melds */
+/* a player sitting at the table */
 
-/* With one meld down, a table pinned to the top looks like a bug. Centre it. */
-.melds-area {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
+.spot-name {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  align-items: baseline;
+  gap: .4rem;
+  padding: .2rem .6rem;
+  border: 1px solid rgba(217,227,222,.2);
+  border-radius: 1rem;
+  font-size: .82rem;
+  background: rgba(0,0,0,.3);
+  white-space: nowrap;
 }
 
-.melds {
+.player.is-turn .spot-name { border-color: var(--amber); color: var(--amber); }
+.spot-name .cards { color: var(--chalk-soft); font-variant-numeric: tabular-nums; }
+.player.is-turn .spot-name .cards { color: var(--amber-deep); }
+.spot-name .down { color: var(--amber); font-size: .72rem; }
+
+/* their cards, held as a fan */
+
+/* Cards held in a hand: each one pivots about a point well below the fan, so
+   they splay into an arc instead of a flat row. */
+.fan {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: calc(var(--back-h) * 1.18);
+}
+
+.fan .back {
+  width: var(--back-w);
+  height: var(--back-h);
+  border-radius: .22rem;
+  flex: none;
+  transform-origin: 50% 215%;
+  box-shadow: -1px 0 2px rgba(0,0,0,.35);
+}
+
+.fan .back:not(:first-child) { margin-left: calc(var(--back-w) * -0.74); }
+
+/* the melds one player has laid, parked next to them */
+
+.tableau {
   display: flex;
   flex-wrap: wrap;
-  gap: .75rem;
-  align-content: flex-start;
-  overflow-y: auto;
-  padding-bottom: .5rem;
+  justify-content: center;
+  align-content: center;
+  gap: .35rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
 }
+
+/* A crowded table gives each player less room, so everything there is smaller. */
+.cell.is-crowded {
+  --back-w: 1.7rem; --back-h: 2.5rem;
+  --meld-card-w: 2.4rem; --meld-card-h: 3.4rem;
+}
+.cell.is-crowded .spot-name { font-size: .76rem; padding: .15rem .5rem; }
 
 .meld {
   display: flex;
-  padding: .45rem .5rem .5rem;
+  flex-direction: column;
+  gap: .25rem;
+  padding: .35rem .4rem .4rem;
   border: 1px solid rgba(217,227,222,.16);
   border-radius: var(--radius);
-  background: rgba(0,0,0,.16);
-  flex-direction: column;
-  gap: .3rem;
-  transition: border-color .15s;
+  background: rgba(0,0,0,.28);
+  transition: border-color .15s, background-color .15s;
 }
 
-.meld-cards { display: flex; }
-.meld-cards .card:not(:first-child) { margin-left: -1.6rem; }
+/* Cards in a meld overlap. The negative margin is on the right of every card
+   and paid back as padding on the container, rather than on the left of all
+   but the first: that way a meld too long for its row wraps onto the next one
+   instead of being cut off, and the first card of each row still lines up. */
+.meld-cards {
+  display: flex;
+  flex-wrap: wrap;
+  --overlap: 0.42;
+  padding-right: calc(var(--meld-card-w) * var(--overlap));
+  max-width: 100%;
+}
+
+.meld-cards .card { margin-right: calc(var(--meld-card-w) * -1 * var(--overlap)); }
 
 .meld-foot {
   display: flex;
-  justify-content: space-between;
-  gap: .8rem;
-  font-size: .72rem;
+  justify-content: flex-end;
+  font-size: .68rem;
   color: var(--chalk-soft);
+  font-variant-numeric: tabular-nums;
 }
-
-.meld-foot .worth { font-variant-numeric: tabular-nums; }
 
 /* a meld you could add to right now gets a hairline, which is information */
 .meld.can-take { border-color: var(--amber); cursor: pointer; }
-.meld.can-take:hover { background: rgba(232,163,61,.1); }
+.meld.can-take:hover { background: rgba(232,163,61,.14); }
 .meld.can-take .meld-foot { color: var(--amber); }
-
-.area-empty { margin: 0; font-size: .88rem; color: var(--chalk-soft); font-style: italic; }
 
 /* ───────────────── cards ───────────────── */
 
@@ -417,11 +498,23 @@ button { font: inherit; cursor: pointer; }
 }
 
 .hand .card {
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
   transition: transform .14s ease, box-shadow .14s ease;
 }
 
 .hand .card:hover { transform: translateY(-.3rem); }
+
+.hand .card.dragging {
+  cursor: grabbing;
+  transform: translateY(-.7rem) scale(1.04) rotate(-2deg);
+  box-shadow: 0 0 0 2px var(--amber), 0 14px 24px -8px rgba(0,0,0,.65);
+  transition: none;
+  z-index: 5;
+}
+
+.hand.reordering .card { transition: none; }
+.hand.reordering .card:hover { transform: none; }
 
 .hand .card.picked {
   transform: translateY(-.55rem);
@@ -546,11 +639,6 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
 
 /* ───────────────── narrow screens ───────────────── */
 
-@media (max-width: 70rem) {
-  .felt { flex-direction: column; gap: 1.2rem; }
-  .piles { align-self: auto; }
-}
-
 @media (max-width: 56rem) {
   .table {
     grid-template-columns: minmax(0, 1fr);
@@ -560,17 +648,60 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
   .rail {
     border-left: 0;
     border-top: 1px solid rgba(0,0,0,.3);
-    max-height: 14rem;
+    max-height: 12rem;
   }
-  :root { --card-w: 3.6rem; --card-h: 5.2rem; }
-  .meld-cards .card:not(:first-child) { margin-left: -1.5rem; }
+  /* A phone has no width to spare. Ringing the table round the middle leaves
+     the side seats about a hundred pixels wide, which cuts a long run in half.
+     So on a narrow screen the table becomes a column: one full-width row per
+     player, their cards on the left and their melds beside them, with the deck
+     between the others and you. You still read it as a table seen from your
+     own side, and nothing is cut off. */
+  .felt {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    min-height: 0;
+    margin: .7rem .75rem .25rem;
+    padding: .6rem;
+    border-radius: 1.2rem;
+  }
+
+  .cell {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: .5rem;
+    order: 1;
+  }
+
+  .cell.at-b { order: 3; }
+  .middle { order: 2; align-self: center; margin: .3rem 0; }
+
+  .cell .player { flex: none; }
+  .cell .tableau { justify-content: flex-start; flex: 1; }
+  :root {
+    --card-w: 3.4rem; --card-h: 4.9rem;
+    --meld-card-w: 2.1rem; --meld-card-h: 3rem;
+    --back-w: 1.8rem; --back-h: 2.6rem;
+  }
+  .tableau { gap: .25rem; }
+  .middle { gap: .6rem; }
+  .middle .card, .middle .pile-slot { width: 2.9rem; height: 4.2rem; }
 }
 
 @media (max-width: 30rem) {
-  :root { --card-w: 3rem; --card-h: 4.4rem; }
+  :root {
+    --card-w: 2.9rem; --card-h: 4.2rem;
+    --meld-card-w: 2.1rem; --meld-card-h: 3.1rem;
+    --back-w: 1.5rem; --back-h: 2.2rem;
+  }
   .hand { gap: .2rem; }
-  .card .rank { font-size: .9rem; }
-  .card .pip { font-size: 1.15rem; }
+  .card .rank { font-size: .88rem; }
+  .card .pip { font-size: 1.3rem; }
+  .bar { gap: .5rem; padding: .6rem .75rem; }
+  .turn-note { font-size: .8rem; }
+  .felt { min-height: 35rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -605,7 +736,7 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
   border-radius: var(--radius);
 }
 
-.tray-meld .card:not(:first-child) { margin-left: -1.6rem; }
+.tray-meld .card:not(:first-child) { margin-left: calc(var(--card-w) * -0.42); }
 .tray-meld:hover { background: rgba(0, 0, 0, .25); }
 
 .tray-total {
@@ -625,14 +756,19 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
 .meld-cards .card,
 .tray-meld .card {
   justify-content: flex-start;
-  gap: .12rem;
+  gap: .1rem;
 }
 
-.meld-cards .card .pip,
-.tray-meld .card .pip {
-  text-align: left;
-  font-size: 1.25rem;
+.meld-cards .card {
+  width: var(--meld-card-w);
+  height: var(--meld-card-h);
+  padding: .22rem .25rem;
 }
+
+.meld-cards .card .rank { font-size: .82rem; }
+.meld-cards .card .pip { text-align: left; font-size: .95rem; }
+.tray-meld .card .pip { text-align: left; font-size: 1.25rem; }
+.meld-cards .card .stands { font-size: .52rem; }
 
 .meld-cards .card .stands,
 .tray-meld .card .stands {

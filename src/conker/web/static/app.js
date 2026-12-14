@@ -22,6 +22,7 @@ const state = {
   picked: new Set(),     // card ids you have lifted out of your hand
   jokerRoles: new Map(), // card id -> { rank, suit }, what a picked joker stands for
   staged: [],            // melds you are holding, ready to go down with
+  handOrder: [],         // the order you have put your own cards in
   stagedInfo: null       // the server's verdict on the staged melds
 };
 
@@ -42,7 +43,7 @@ async function send(path, body) {
 }
 
 function absorb(data) {
-  state.view = data.view;
+  state.view = data.view;   // state.handOrder survives: the order is yours, not the server's
   state.log = data.log || [];
   state.picked.clear();
   state.jokerRoles.clear();
@@ -79,15 +80,89 @@ function cardElement(card, { standsFor } = {}) {
 
 /* ───────────────── the parts of the screen ───────────────── */
 
-function renderOpponents() {
+/* Where everybody sits.
+ *
+ * The felt is a three-by-three grid. The deck and discard hold the middle; the
+ * eight cells round the edge are seats. Each player gets one, and their melds
+ * go in the same cell, on the side nearer the middle — so the melds are always
+ * next to whoever laid them.
+ *
+ * An earlier version placed everything by angle and then tried to nudge apart
+ * whatever collided. It worked until a nudge off the deck pushed a group onto
+ * a player, and the fix for that pushed it back. Cells cannot collide, so
+ * there is nothing to solve.
+ */
+const RING = ['b', 'bl', 'l', 'tl', 't', 'tr', 'r', 'br'];
+
+function cellsFor(total) {
+  const taken = new Map();
+  for (let seat = 0; seat < total; seat += 1) {
+    let slot = Math.round(seat * RING.length / total) % RING.length;
+    while (taken.has(RING[slot])) slot = (slot + 1) % RING.length;   // a full table
+    taken.set(RING[slot], seat);
+  }
+  const bySeat = new Map();
+  for (const [cell, seat] of taken) bySeat.set(seat, cell);
+  return bySeat;
+}
+
+function fanOfBacks(count) {
+  const fan = document.createElement('div');
+  fan.className = 'fan';
+  const shown = Math.min(count, 14);
+  const spread = Math.min(58, shown * 7);
+  const step = shown > 1 ? spread / (shown - 1) : 0;
+  for (let i = 0; i < shown; i += 1) {
+    const back = document.createElement('div');
+    back.className = 'card-back back';
+    back.style.transform = `rotate(${(-spread / 2 + i * step).toFixed(2)}deg)`;
+    fan.append(back);
+  }
+  return fan;
+}
+
+function playerPlate(player, isTurn) {
+  const plate = document.createElement('div');
+  plate.className = 'player' + (isTurn ? ' is-turn' : '');
+  plate.append(fanOfBacks(player.cards));
+  const name = document.createElement('div');
+  name.className = 'spot-name';
+  name.innerHTML = `<span>${escapeText(player.name)}</span>` +
+    `<span class="cards">${player.cards}</span>` +
+    (player.is_down ? '<span class="down">down</span>' : '');
+  plate.append(name);
+  return plate;
+}
+
+function renderTable() {
   const view = state.view;
-  $('opponents').replaceChildren(...view.players.map((player) => {
-    const chip = document.createElement('div');
-    chip.className = 'opponent' + (player.seat === view.current && !view.is_over ? ' is-turn' : '');
-    chip.innerHTML = `<span>${player.is_you ? 'You' : escapeText(player.name)}</span>` +
-      `<span class="cards">${player.cards}</span>` +
-      (player.is_down ? '<span class="down">down</span>' : '');
-    return chip;
+  const total = view.players.length;
+  const cells = cellsFor(total);
+
+  const melds = new Map();
+  for (const placed of view.table) {
+    if (!melds.has(placed.owner)) melds.set(placed.owner, []);
+    melds.get(placed.owner).push(placed);
+  }
+
+  const crowded = total >= 5;
+  $('seats').replaceChildren(...view.players.map((player) => {
+    const cell = document.createElement('div');
+    cell.className = `cell at-${cells.get(player.seat)}` + (crowded ? ' is-crowded' : '');
+    cell.style.gridArea = cells.get(player.seat);
+
+    // Your own cards are in your hand below the table, not on it.
+    if (!player.is_you) {
+      cell.append(playerPlate(player, player.seat === view.current && !view.is_over));
+    }
+    const mine = melds.get(player.seat);
+    if (mine) {
+      const tableau = document.createElement('div');
+      tableau.className = 'tableau';
+      tableau.append(...mine.map(meldElement));
+      cell.append(tableau);
+    }
+    return cell;
   }));
 }
 
@@ -110,62 +185,91 @@ function renderPiles() {
   slot.append(card);
 }
 
-function renderMelds() {
-  const view = state.view;
-  const holder = $('melds');
-  $('melds-empty').hidden = view.table.length > 0;
-  holder.replaceChildren(...view.table.map((placed) => {
-    const box = document.createElement('div');
-    box.className = 'meld';
+function meldElement(placed) {
+  const box = document.createElement('div');
+  box.className = 'meld';
 
-    const cards = document.createElement('div');
-    cards.className = 'meld-cards';
-    placed.slots.forEach((slot, slotIndex) => {
-      const card = cardElement(
-        { id: slot.card_id, rank: slot.rank, suit: slot.suit, is_joker: slot.is_joker },
-        { standsFor: slot.is_joker ? { rank: slot.rank, suit: slot.suit } : null }
-      );
-      if (slot.is_joker && canSwapHere(slot)) {
-        card.style.cursor = 'pointer';
-        card.title = `Swap your ${slot.rank}${PIPS[slot.suit]} in and take the joker`;
-        card.addEventListener('click', (event) => {
-          event.stopPropagation();
-          swapJoker(placed.index, slotIndex, slot);
-        });
-      }
-      cards.append(card);
-    });
-
-    const foot = document.createElement('div');
-    foot.className = 'meld-foot';
-    foot.innerHTML = `<span>${escapeText(placed.owner_name)}</span>` +
-      `<span class="worth">${placed.value}</span>`;
-
-    box.append(cards, foot);
-
-    if (canAddTo(placed)) {
-      box.classList.add('can-take');
-      box.title = 'Add the cards you have picked to this run';
-      box.addEventListener('click', () => extendMeld(placed.index));
+  const cards = document.createElement('div');
+  cards.className = 'meld-cards';
+  // A run of eleven is far wider than a run of three, and the table does not
+  // get any bigger, so long melds are stacked more tightly. The rank and the
+  // suit still have to show in the strip that is left, which is what sets the
+  // limit here.
+  cards.style.setProperty('--overlap', placed.slots.length > 6 ? '0.64' : '0.42');
+  placed.slots.forEach((slot, slotIndex) => {
+    const card = cardElement(
+      { id: slot.card_id, rank: slot.rank, suit: slot.suit, is_joker: slot.is_joker },
+      { standsFor: slot.is_joker ? { rank: slot.rank, suit: slot.suit } : null }
+    );
+    if (slot.is_joker && canSwapHere(slot)) {
+      card.style.cursor = 'pointer';
+      card.title = `Swap your ${slot.rank}${PIPS[slot.suit]} in and take the joker`;
+      card.addEventListener('click', (event) => {
+        event.stopPropagation();
+        swapJoker(placed.index, slotIndex, slot);
+      });
     }
-    return box;
-  }));
+    cards.append(card);
+  });
+
+  const foot = document.createElement('div');
+  foot.className = 'meld-foot';
+  foot.textContent = placed.value;
+
+  box.append(cards, foot);
+
+  if (canAddTo(placed)) {
+    box.classList.add('can-take');
+    box.title = 'Add the cards you have picked to this run';
+    box.addEventListener('click', () => extendMeld(placed.index));
+  }
+  return box;
+}
+
+/* Your hand is yours to arrange.
+ *
+ * The server sends the cards in whatever order it likes. `state.handOrder` is
+ * the order *you* put them in; anything new is added at the end, anything you
+ * no longer hold drops out. Nothing about the order is sent to the server,
+ * because the order a hand is held in is not part of the game.
+ */
+function orderedHand() {
+  const byId = new Map(state.view.you.hand.map((card) => [card.id, card]));
+  const ordered = [];
+  for (const id of state.handOrder) {
+    if (byId.has(id)) {
+      ordered.push(byId.get(id));
+      byId.delete(id);
+    }
+  }
+  ordered.push(...byId.values());          // cards you have just picked up
+  state.handOrder = ordered.map((card) => card.id);
+  return ordered;
+}
+
+function sortedBySuit(cards) {
+  const order = { S: 0, H: 1, D: 2, C: 3 };
+  return [...cards].sort((a, b) => {
+    if (a.is_joker !== b.is_joker) return a.is_joker ? 1 : -1;
+    if (a.suit !== b.suit) return order[a.suit] - order[b.suit];
+    return RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank);
+  });
 }
 
 function renderHand() {
   const view = state.view;
-  $('hand-count').textContent = view.you.cards_label || `(${view.you.hand.length})`;
+  $('hand-count').textContent = `(${view.you.hand.length})`;
   $('down-badge').hidden = !view.you.is_down;
   const hand = $('hand');
   const staged = new Set(state.staged.flat().map((spec) => spec.card_id));
-  hand.replaceChildren(...sortHand(view.you.hand)
+  hand.replaceChildren(...orderedHand()
     .filter((card) => !staged.has(card.id))
     .map((card, index) => {
       const element = cardElement(card, { standsFor: state.jokerRoles.get(card.id) });
       if (state.picked.has(card.id)) element.classList.add('picked');
       element.style.animationDelay = `${index * 32}ms`;
       element.tabIndex = 0;
-      element.addEventListener('click', () => togglePick(card));
+      element.addEventListener('pointerdown', (event) => beginDrag(event, element, card));
       element.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -174,6 +278,77 @@ function renderHand() {
       });
       return element;
     }));
+}
+
+/* Dragging works by moving the real element, not a copy of it, so the other
+ * cards slide out of the way on their own and there is nothing to clean up
+ * afterwards. A press that never moves is a click.
+ *
+ * Two things learned the hard way, both of them written down because they
+ * are not obvious from reading the code:
+ *
+ * 1. The listeners go on the window, not on the card. Moving a node in the
+ *    DOM detaches it for an instant, and the browser drops pointer capture
+ *    when that happens, so a card listening to its own pointermove stops
+ *    hearing anything the moment it first moves.
+ * 2. The move is skipped when the card is already where it belongs. Without
+ *    that check every pointermove rips the card out and puts it straight
+ *    back, which is what broke it the first time.
+ */
+const DRAG_THRESHOLD = 5;
+
+function beginDrag(event, element, card) {
+  if (event.button !== undefined && event.button !== 0) return;
+  event.preventDefault();
+  const hand = $('hand');
+  const startX = event.clientX;
+  const startY = event.clientY;
+  let moved = false;
+
+  const onMove = (move) => {
+    if (!moved && Math.hypot(move.clientX - startX, move.clientY - startY) < DRAG_THRESHOLD) return;
+    if (!moved) {
+      moved = true;
+      hand.classList.add('reordering');
+      element.classList.add('dragging');
+    }
+    const before = cardAfterPointer(hand, element, move.clientX, move.clientY);
+    if (before === element.nextSibling) return;          // already in place
+    if (before) hand.insertBefore(element, before);
+    else hand.append(element);
+  };
+
+  const stop = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
+    hand.classList.remove('reordering');
+    element.classList.remove('dragging');
+    if (moved) rememberHandOrder();
+    else togglePick(card);
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', stop);
+  window.addEventListener('pointercancel', stop);
+}
+
+/* Which card should the dragged one be dropped in front of? The hand wraps
+ * onto more than one row, so a card on a lower row always comes later, and
+ * within a row it is decided by the middle of each card. */
+function cardAfterPointer(hand, dragged, x, y) {
+  for (const child of hand.children) {
+    if (child === dragged) continue;
+    const box = child.getBoundingClientRect();
+    if (y < box.bottom && (y < box.top || x < box.left + box.width / 2)) return child;
+  }
+  return null;
+}
+
+function rememberHandOrder() {
+  const staged = state.staged.flat().map((spec) => spec.card_id);
+  const shown = [...$('hand').children].map((child) => Number(child.dataset.id));
+  state.handOrder = [...shown, ...staged.filter((id) => !shown.includes(id))];
 }
 
 function renderTray() {
@@ -316,11 +491,19 @@ function renderControls() {
   }
 
   if (view.phase === 'action' || view.phase === 'discard_only') {
-    holder.append(button(one ? `Discard ${label(one)}` : 'Discard', {
-      disabled: !one || one.is_joker,
-      title: one && one.is_joker ? 'A joker can never be discarded' : 'Pick one card, then discard it',
-      onClick: () => play({ action: 'discard', card_id: one.id })
-    }));
+    // A joker can go only as your last card, and doing so wins the game.
+    const lastCard = view.you.hand.length === 1;
+    const jokerStuck = one && one.is_joker && !lastCard;
+    holder.append(button(
+      one ? (lastCard ? `Discard ${label(one)} and win` : `Discard ${label(one)}`) : 'Discard',
+      {
+        disabled: !one || jokerStuck,
+        title: jokerStuck
+          ? 'A joker can only be discarded as your last card'
+          : 'Pick one card, then discard it',
+        onClick: () => play({ action: 'discard', card_id: one.id })
+      }
+    ));
   }
 
   if (state.picked.size > 0 || state.staged.length > 0) {
@@ -331,6 +514,21 @@ function renderControls() {
   }
 }
 
+function renderTurnNote() {
+  const view = state.view;
+  const note = $('turn-note');
+  note.classList.toggle('is-you', Boolean(view.your_turn));
+  if (view.is_over) {
+    note.textContent = view.winner === view.seat ? 'You won.' : `${view.winner_name} won.`;
+  } else if (view.your_turn) {
+    note.textContent = view.phase === 'draw'
+      ? 'Your turn — take a card.'
+      : 'Your turn — play what you like, then discard.';
+  } else {
+    note.textContent = `${view.players[view.current].name} is playing.`;
+  }
+}
+
 function renderSelection() {
   const count = pickedInHand().length + (state.picked.has(discardTopId()) ? 1 : 0);
   $('selection').textContent = count ? `${count} picked` : '';
@@ -338,9 +536,9 @@ function renderSelection() {
 
 function render() {
   if (!state.view) return;
-  renderOpponents();
+  renderTurnNote();
+  renderTable();
   renderPiles();
-  renderMelds();
   renderTray();
   renderHand();
   renderSelection();
@@ -483,15 +681,6 @@ function label(card) {
   return card.is_joker ? 'the joker' : `${card.rank}${PIPS[card.suit]}`;
 }
 
-function sortHand(cards) {
-  const order = { S: 0, H: 1, D: 2, C: 3 };
-  return [...cards].sort((a, b) => {
-    if (a.is_joker !== b.is_joker) return a.is_joker ? 1 : -1;
-    if (a.suit !== b.suit) return order[a.suit] - order[b.suit];
-    return RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank);
-  });
-}
-
 function escapeText(text) {
   const holder = document.createElement('span');
   holder.textContent = text;
@@ -524,6 +713,8 @@ async function deal() {
     $('start').hidden = true;
     $('table').hidden = false;
     absorb(data);
+    state.handOrder = sortedBySuit(data.view.you.hand).map((card) => card.id);
+    render();
     $('hand').classList.add('dealing');
     setTimeout(() => $('hand').classList.remove('dealing'), 900);
   } catch (problem) {
@@ -546,11 +737,25 @@ function wireUp() {
     });
   });
   $('deal').addEventListener('click', deal);
+  $('sort').addEventListener('click', () => {
+    if (!state.view) return;
+    state.handOrder = sortedBySuit(state.view.you.hand).map((card) => card.id);
+    render();
+  });
+
+  // Seats are placed in pixels worked out from the size of the felt, so they
+  // have to be worked out again when that size changes.
+  let resizing;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizing);
+    resizing = setTimeout(() => { if (state.view) render(); }, 120);
+  });
   $('again').addEventListener('click', () => { $('result').close(); deal(); });
   $('quit').addEventListener('click', () => {
     if ($('result').open) $('result').close();
     state.gameId = null;
     state.view = null;
+    state.handOrder = [];
     $('table').hidden = true;
     $('start').hidden = false;
   });
