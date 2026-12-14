@@ -57,3 +57,27 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **Decision:** the engine refuses fewer than 2 seats or more than 12.
 - **Why:** your 1-player game is you against the computer, and the computer takes a seat, so the engine always sees at least 2. The upper limit of 12 is a sanity limit, not one of your rules. It is one constant (`MAX_PLAYERS`) if you want it different.
 - **Note:** this treats the computer as a seat when counting decks.
+
+## D7. A joker says what it stands for
+
+```
+   Slot = the physical card  +  the card it counts as
+
+   5H     ->  Slot(5H, "5", "H")            counts as itself
+   JK     ->  Slot(JK, "6", "H")            a joker standing for the 6 of hearts
+```
+
+- **Decision:** melds are built from `Slot`s, not bare cards. A joker's slot names the rank and suit it stands for.
+- **Why:** the engine has to know what the joker is pretending to be. It needs that to check the meld is legal and to check a swap later: only the real 6 of hearts can replace a joker that stands for the 6 of hearts.
+- **Considered:** letting the engine guess where the joker goes. A joker next to a gap could be several cards, so guessing would silently pick one for the player.
+
+## D8. Melds sort themselves, so order does not matter
+
+- **Decision:** `make_meld` sorts a run low to high. It tries the ace as low (1), then as high (14), and keeps whichever makes the cards consecutive.
+- **Why:** you told me the order cards are laid in does not matter (8-7-6-5-4 is fine). Sorting also means the ace rule falls out for free: A-2-3 and Q-K-A work, and K-A-2 cannot, because no choice of ace makes it consecutive.
+- **Bonus:** adding a card to a run later needs no "which end?" input. The bigger group is simply sorted and checked again.
+
+## D9. One function decides what is legal
+
+- **Decision:** `make_meld` either returns a valid `Meld` or raises `InvalidMeld`. Nothing else builds a `Meld`.
+- **Why:** if a `Meld` object exists, it is legal. Later code never has to re-check. This is the "parse, don't validate" idea: do the checking once at the door.
