@@ -281,3 +281,22 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **The rule now:** a joker may be discarded when it is the last card in your hand, so the discard ends the game. At every other moment it still cannot be thrown away, and the refusal says so: *"a joker can only be discarded as your last card, to win the game."*
 - **What this also changed:** `_require_discardable` used to insist the hand keep a card that is not a joker. It now allows a hand to be left holding exactly one joker, because that joker is a legal discard.
 - **What it did not fix:** two jokers and nothing else. Neither one is the last card, so neither can go. This replaces D26 but does not close it — see the question at the end of that entry.
+
+## D37. Your hand is yours to arrange
+
+- **What you asked for:** to move the cards about as if you were holding them.
+- **How it works:** `state.handOrder` is a list of card ids in the order *you* put them in. Cards you pick up go on the end, cards you play drop out. A "Sort my hand" button puts them back in suit order when the arranging gets away from you.
+- **What the server knows about it:** nothing. The order a hand is held in is not part of the game, so it never leaves the browser. That also means it cannot be used to cheat, and it survives every move without a round trip.
+- **Two things that were learned the hard way, and are in the comments because they are not obvious:**
+  - The drag listeners go on the window, not on the card. Moving a node in the DOM detaches it for an instant, and the browser drops pointer capture when that happens, so a card listening to its own `pointermove` goes deaf the moment it first moves.
+  - The move is skipped when the card is already where it belongs. Without that check every `pointermove` rips the card out and puts it straight back, which is what dropped the capture the first time.
+- **How a press is told from a drag:** by distance. Under five pixels it is a click and selects the card; over five it is a drag.
+
+## D38. The table is a grid, not a circle
+
+- **The first attempt:** seats were placed on an oval by angle, melds at a smaller radius on the same angle, and anything that collided was nudged apart afterwards.
+- **Why it failed:** nudging a group clear of the deck could push it onto a player, and the fix for that pushed it back onto the deck. Written as a loop it oscillated; given more passes it still did not settle on a small screen.
+- **What replaced it:** a three-by-three grid. The middle cell holds the deck and the discard. The eight cells round the edge are seats, handed out evenly round the ring so turn order still runs round the table. A player's melds go in that player's own cell, on the side nearer the middle.
+- **Why it is better than a cleverer solver:** cells cannot overlap. There is no collision code at all now, and nothing to tune.
+- **On a phone** the same markup becomes a single column, one full-width row per player, because the side cells of a grid on a 390px screen are about a hundred pixels wide and cut a long run in half.
+- **How it is checked:** a script opens the game at eleven combinations of window size and seat count, plays sixty turns, and asserts that no two things on the table overlap and nothing is cut off. That is cheaper than looking at eleven screenshots, and it will not get bored.
