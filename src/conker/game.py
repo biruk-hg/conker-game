@@ -200,8 +200,10 @@ class Game:
         hand = self.players[player].hand
         if card not in hand:
             raise IllegalMove(f"you do not hold {card}")
-        if card.is_joker:
-            raise IllegalMove("a joker can never be discarded")
+        if card.is_joker and len(hand) > 1:
+            raise IllegalMove(
+                "a joker can only be discarded as your last card, to win the game"
+            )
         hand.remove(card)
         self.discard_pile.append(card)
         if not hand:
@@ -281,6 +283,15 @@ def _require_value(laid: list[Meld]) -> None:
 
 
 def _require_discardable(pool: list[Card], used: list[Card]) -> None:
-    """After playing `used`, the hand must still hold a non-joker card to discard."""
-    if not any(not card.is_joker for card in pool if card not in used):
-        raise IllegalMove("you must keep a card that is not a joker, to discard at the end of your turn")
+    """After playing `used`, the hand must still hold something it can discard.
+
+    Normally that means a card that is not a joker. The exception is a hand
+    left holding exactly one joker: that joker may be discarded, because doing
+    so empties the hand and wins the game.
+    """
+    left = [card for card in pool if card not in used]
+    if any(not card.is_joker for card in left):
+        return
+    if len(left) == 1:
+        return
+    raise IllegalMove("you must keep a card that is not a joker, to discard at the end of your turn")

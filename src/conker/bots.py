@@ -128,7 +128,10 @@ def play_turn(game, rng):
                 return True
     if game.phase is Phase.ACTION:
         play_what_it_can(game, me, rng)
+    # A joker can go only as the last card, which wins the game.
     choices = [card for card in player.hand if not card.is_joker]
+    if not choices and len(player.hand) == 1:
+        choices = list(player.hand)
     if not choices:
         return False
     game.discard(me, rng.choice(choices))

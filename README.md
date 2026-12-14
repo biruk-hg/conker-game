@@ -54,7 +54,10 @@ A joker is worth nothing and can never be discarded.
 
 Each turn you take a card, play what you like, then discard. Before going down you may take the
 discard only if taking it lets you go down that same turn. To win, get rid of every card and
-finish by discarding — your last card goes to the pile, never to the table.
+finish by discarding — your last card goes to the pile, never to the table. A joker may be
+discarded only as that last card, which wins the game.
+
+Your hand is yours: drag the cards into whatever order you like.
 
 The full rules, written out precisely, are in [docs/RULES.md](docs/RULES.md).
 
@@ -91,7 +94,7 @@ the browser's network tab.
 python3 -m pytest
 ```
 
-182 tests. The ones that earn their keep:
+191 tests. The ones that earn their keep:
 
 | Test | What it protects |
 | --- | --- |

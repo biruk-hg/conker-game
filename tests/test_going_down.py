@@ -165,9 +165,21 @@ def test_you_must_keep_a_card_to_discard():
     assert snapshot(game) == before
 
 
-def test_you_must_keep_a_card_that_is_not_a_joker():
+def test_you_may_be_left_holding_one_joker():
+    """A joker is discardable as your last card, so being left with one is fine.
+
+    This test used to assert the opposite. The rule changed: see
+    tests/test_joker_discard.py.
+    """
     game = empty_game(phase=Phase.ACTION)
     hand = give(game, 0, "JH QH KH AH JK")
+    game.lay_melds(0, [nat(hand[:4])])
+    assert [card.is_joker for card in game.players[0].hand] == [True]
+
+
+def test_you_may_not_be_left_holding_two_jokers():
+    game = empty_game(phase=Phase.ACTION)
+    hand = give(game, 0, "JH QH KH AH JK JK")
     with pytest.raises(IllegalMove, match="keep a"):
         game.lay_melds(0, [nat(hand[:4])])
 
