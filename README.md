@@ -4,11 +4,29 @@ A family card game, rebuilt as a multiplayer web app. The game engine (the rules
 
 ## Status
 
-Phase 1 is done: the rules engine is built and tested (141 tests, plus a simulation that plays hundreds of random games). There is no web interface yet.
+Phase 1 is done: the rules engine is built and tested (152 tests), and a simulator plays whole games so you can read what happened move by move. There is no web interface yet.
 
 ## How to play
 
 The full rules are in [docs/RULES.md](docs/RULES.md).
+
+## Watch a game
+
+The computer can play a whole game against itself and write down every move:
+
+```bash
+python3 -m conker.simulate --players 3 --seed 7
+```
+
+Pass the same `--seed` to replay the same game, or leave it out for a new one.
+A saved example is in [docs/SAMPLE_GAME.txt](docs/SAMPLE_GAME.txt); it reads like this:
+
+```
+--- Turn 103: Cy (13 cards, not down) ---
+Cy takes 9S from the discard pile and goes down: run [5S 6S 7S 8S 9S 10S] worth 45
+Cy adds 3D to a meld on the table, now run [3D 4D 5D 6D JK(as 7D)] worth 18
+Cy discards 7C
+```
 
 ## Run it locally
 
@@ -47,9 +65,12 @@ Every move is a method on `Game`. A move that breaks a rule raises `IllegalMove`
 | `src/conker/cards.py` | Cards and decks |
 | `src/conker/melds.py` | Runs and fours of a kind: what is legal and what it is worth |
 | `src/conker/game.py` | Turns and moves: deal, draw, go down, extend, swap jokers, discard, win |
+| `src/conker/bots.py` | A simple computer player |
+| `src/conker/simulate.py` | Plays a whole game and narrates it |
 | `tests/` | Automated tests, one file per topic, plus a random-game simulation |
 | `docs/RULES.md` | The rules of the game, written down precisely |
-| `docs/DECISIONS.md` | Why the code looks the way it does (26 decisions) |
+| `docs/DECISIONS.md` | Why the code looks the way it does |
+| `docs/SAMPLE_GAME.txt` | One full game, printed by the simulator |
 | `docs/GIT_TOUR.md` | How to read this repository's history |
 
 ## Roadmap

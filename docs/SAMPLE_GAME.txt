@@ -1,0 +1,334 @@
+Game of 3 players (seed 7): 1 deck + 2 jokers
+Abe is dealt 13 cards: AS JS QS 2H 4H 7H 10H 8D 10D 4C 7C 8C 9C
+Bea is dealt 13 cards: 2S 9S KS 5H 9H QH 4D JD 2C 6C QC KC JK
+Cy is dealt 14 cards: 6S 8S 3H 6H AD 2D 3D 5D 6D KD AC 5C 10C JK
+Cy starts (14 cards) and may only discard on the first turn
+--- Turn 1: Cy (14 cards, not down) ---
+Cy discards 6H
+--- Turn 2: Abe (13 cards, not down) ---
+Abe draws 8H from the deck
+Abe discards 7C
+--- Turn 3: Bea (13 cards, not down) ---
+Bea draws 10S from the deck
+Bea discards KS
+--- Turn 4: Cy (13 cards, not down) ---
+Cy draws KH from the deck
+Cy discards AC
+--- Turn 5: Abe (13 cards, not down) ---
+Abe draws 3C from the deck
+Abe discards 8H
+--- Turn 6: Bea (13 cards, not down) ---
+Bea draws 4S from the deck
+Bea discards 9H
+--- Turn 7: Cy (13 cards, not down) ---
+Cy draws 5S from the deck
+Cy discards 10C
+--- Turn 8: Abe (13 cards, not down) ---
+Abe draws 9D from the deck
+Abe discards 8D
+--- Turn 9: Bea (13 cards, not down) ---
+Bea draws 7S from the deck
+Bea discards JD
+--- Turn 10: Cy (13 cards, not down) ---
+Cy draws JH from the deck
+Cy discards JH
+--- Turn 11: Abe (13 cards, not down) ---
+Abe draws QD from the deck
+Abe discards AS
+--- Turn 12: Bea (13 cards, not down) ---
+Bea draws JC from the deck
+Bea discards 2C
+--- Turn 13: Cy (13 cards, not down) ---
+Cy draws 7D from the deck
+Cy discards 2D
+--- Turn 14: Abe (13 cards, not down) ---
+Abe draws AH from the deck
+Abe discards 10D
+--- Turn 15: Bea (13 cards, not down) ---
+Bea draws 3S from the deck
+Bea discards QC
+--- Turn 16: Cy (13 cards, not down) ---
+Cy draws KS from the deck
+Cy discards KH
+--- Turn 17: Abe (13 cards, not down) ---
+Abe draws 2D from the deck
+Abe discards AH
+--- Turn 18: Bea (13 cards, not down) ---
+Bea draws 9H from the deck
+Bea discards 5H
+--- Turn 19: Cy (13 cards, not down) ---
+Cy draws 10D from the deck
+Cy discards 3D
+--- Turn 20: Abe (13 cards, not down) ---
+Abe draws 8D from the deck
+Abe discards QD
+--- Turn 21: Bea (13 cards, not down) ---
+Bea draws 10C from the deck
+Bea discards 6C
+--- Turn 22: Cy (13 cards, not down) ---
+Cy draws 6H from the deck
+Cy discards 6D
+--- Turn 23: Abe (13 cards, not down) ---
+Abe draws 2C from the deck
+Abe discards 10H
+--- Turn 24: Bea (13 cards, not down) ---
+Bea draws JH from the deck
+Bea discards 7S
+--- Turn 25: Cy (13 cards, not down) ---
+Cy draws 8H from the deck
+Cy discards KD
+--- Turn 26: Abe (13 cards, not down) ---
+Abe draws AS from the deck
+Abe discards 8D
+--- Turn 27: Bea (13 cards, not down) ---
+Bea draws 7C from the deck
+Bea discards 4S
+--- Turn 28: Cy (13 cards, not down) ---
+Cy draws AC from the deck
+Cy discards 8S
+--- Turn 29: Abe (13 cards, not down) ---
+Abe draws JD from the deck
+Abe discards 4H
+--- Turn 30: Bea (13 cards, not down) ---
+Bea draws 10H from the deck
+Bea discards KC
+--- Turn 31: Cy (13 cards, not down) ---
+Cy draws 3D from the deck
+Cy discards AD
+--- Turn 32: Abe (13 cards, not down) ---
+Abe draws AH from the deck
+Abe discards 3C
+--- Turn 33: Bea (13 cards, not down) ---
+Bea draws 6C from the deck
+Bea discards 10S
+--- Turn 34: Cy (13 cards, not down) ---
+Cy draws 8S from the deck
+Cy discards 5D
+--- Turn 35: Abe (13 cards, not down) ---
+Abe draws 4S from the deck
+Abe discards QS
+--- Turn 36: Bea (13 cards, not down) ---
+Bea draws KD from the deck
+Bea discards 7C
+--- Turn 37: Cy (13 cards, not down) ---
+Cy draws 8D from the deck
+Cy discards AC
+--- Turn 38: Abe (13 cards, not down) ---
+Abe draws QD from the deck
+Abe discards 7H
+--- Turn 39: Bea (13 cards, not down) ---
+Bea draws 5H from the deck
+Bea discards 10C
+--- Turn 40: Cy (13 cards, not down) ---
+Cy draws KH from the deck
+Cy discards KH
+--- Turn 41: Abe (13 cards, not down) ---
+Abe draws QC from the deck
+Abe discards QC
+--- Turn 42: Bea (13 cards, not down) ---
+Bea draws 6D from the deck
+Bea discards 9H
+--- Turn 43: Cy (13 cards, not down) ---
+Cy draws 7S from the deck
+Cy discards 3H
+--- Turn 44: Abe (13 cards, not down) ---
+Abe draws 7C from the deck
+Abe discards 9C
+--- Turn 45: Bea (13 cards, not down) ---
+Bea draws 10C from the deck
+Bea discards 3S
+--- Turn 46: Cy (13 cards, not down) ---
+Cy draws QS from the deck
+Cy discards 7D
+--- Turn 47: Abe (13 cards, not down) ---
+Abe draws 4H from the deck
+Abe discards AH
+--- Turn 48: Bea (13 cards, not down) ---
+Bea draws 3C from the deck
+Bea discards 6D
+--- Turn 49: Cy (13 cards, not down) ---
+Cy draws KC from the deck
+Cy discards 8D
+--- Turn 50: Abe (13 cards, not down) ---
+Abe draws 7H from the deck
+Abe discards 2D
+--- Turn 51: Bea (13 cards, not down) ---
+Bea draws 9H from the deck
+Bea discards 4D
+--- Turn 52: Cy (13 cards, not down) ---
+Cy draws AC from the deck
+Cy discards 3D
+--- Turn 53: Abe (13 cards, not down) ---
+Abe draws QC from the deck
+Abe discards JD
+--- Turn 54: Bea (13 cards, not down) ---
+Bea draws AD from the deck
+Bea discards 2S
+--- Turn 55: Cy (13 cards, not down) ---
+Cy draws KH from the deck
+Cy discards AC
+--- Turn 56: Abe (13 cards, not down) ---
+Abe draws 10S from the deck
+Abe discards 9D
+--- Turn 57: Bea (13 cards, not down) ---
+Bea draws 5D from the deck
+Bea discards 10C
+--- Turn 58: Cy (13 cards, not down) ---
+Cy draws 7D from the deck
+Cy discards 7S
+--- Turn 59: Abe (13 cards, not down) ---
+Abe draws 4D from the deck
+Abe discards 7C
+--- Turn 60: Bea (13 cards, not down) ---
+Bea draws 6D from the deck
+Bea discards 9H
+--- Turn 61: Cy (13 cards, not down) ---
+Cy draws 3S from the deck
+Cy discards 3S
+--- Turn 62: Abe (13 cards, not down) ---
+Abe draws AC from the deck
+Abe discards 4D
+--- Turn 63: Bea (13 cards, not down) ---
+Bea takes 4D from the discard pile and goes down: run [4D 5D 6D] worth 15; run [10H JH QH] worth 30
+Bea adds JK(as 7D) to a meld on the table, now run [4D 5D 6D JK(as 7D)] worth 15
+Bea discards 3C
+--- Turn 64: Cy (13 cards, not down) ---
+Cy draws 3H from the deck
+Cy discards 3H
+--- Turn 65: Abe (13 cards, not down) ---
+Abe draws AH from the deck
+Abe discards 2H
+--- Turn 66: Bea (6 cards, down) ---
+Bea draws 2S from the deck
+Bea discards 6C
+--- Turn 67: Cy (13 cards, not down) ---
+Cy draws 3D from the deck
+Cy discards 7D
+--- Turn 68: Abe (13 cards, not down) ---
+Abe draws JD from the deck
+Abe discards 4C
+--- Turn 69: Bea (6 cards, down) ---
+Bea draws 2D from the deck
+Bea discards 2D
+--- Turn 70: Cy (13 cards, not down) ---
+Cy draws 8D from the deck
+Cy discards 10D
+--- Turn 71: Abe (13 cards, not down) ---
+Abe draws 9C from the deck
+Abe discards 4S
+--- Turn 72: Bea (6 cards, down) ---
+Bea takes 4S from the discard pile
+Bea discards AD
+--- Turn 73: Cy (13 cards, not down) ---
+Cy draws 9D from the deck
+Cy discards 8H
+--- Turn 74: Abe (13 cards, not down) ---
+Abe draws 2H from the deck
+Abe discards QC
+--- Turn 75: Bea (6 cards, down) ---
+Bea draws 10D from the deck
+Bea discards 2S
+--- Turn 76: Cy (13 cards, not down) ---
+Cy draws 2D from the deck
+Cy discards 5C
+--- Turn 77: Abe (13 cards, not down) ---
+Abe draws 3C from the deck
+Abe discards 10S
+--- Turn 78: Bea (6 cards, down) ---
+Bea draws 4C from the deck
+Bea discards KD
+--- Turn 79: Cy (13 cards, not down) ---
+Cy draws 7S from the deck
+Cy discards 9D
+--- Turn 80: Abe (13 cards, not down) ---
+Abe draws 9H from the deck
+Abe discards JS
+--- Turn 81: Bea (6 cards, down) ---
+Bea draws 10C from the deck
+Bea discards 10C
+--- Turn 82: Cy (13 cards, not down) ---
+Cy draws 6C from the deck
+Cy discards KS
+--- Turn 83: Abe (13 cards, not down) ---
+Abe draws AD from the deck
+Abe goes down: set [AS AH AD AC] worth 44
+Abe adds 9H to a meld on the table, now run [9H 10H JH QH] worth 39
+Abe discards JD
+--- Turn 84: Bea (6 cards, down) ---
+Bea takes JD from the discard pile
+Bea discards 4C
+--- Turn 85: Cy (13 cards, not down) ---
+Cy draws 7D from the deck
+Cy discards KH
+--- Turn 86: Abe (8 cards, down) ---
+Abe draws 3S from the deck
+Abe discards 2C
+--- Turn 87: Bea (6 cards, down) ---
+Bea draws 3H from the deck
+Bea discards JC
+--- Turn 88: Cy (13 cards, not down) ---
+Cy draws 7C from the deck
+Cy discards 6H
+--- Turn 89: Abe (8 cards, down) ---
+Abe draws JS from the deck
+Abe discards QD
+--- Turn 90: Bea (6 cards, down) ---
+Bea draws 2C from the deck
+Bea discards 5H
+--- Turn 91: Cy (13 cards, not down) ---
+Cy draws 4C from the deck
+Cy discards QS
+--- Turn 92: Abe (8 cards, down) ---
+Abe takes QS from the discard pile
+Abe discards 9C
+--- Turn 93: Bea (6 cards, down) ---
+Bea takes 9C from the discard pile
+Bea discards 4S
+--- Turn 94: Cy (13 cards, not down) ---
+Cy draws 2S from the deck
+Cy discards 6C
+--- Turn 95: Abe (8 cards, down) ---
+Abe draws KS from the deck
+Abe lays down: run [JS QS KS] worth 30
+Abe discards 4H
+--- Turn 96: Bea (6 cards, down) ---
+Bea takes 4H from the discard pile
+Bea discards 9C
+--- Turn 97: Cy (13 cards, not down) ---
+Cy draws JC from the deck
+Cy discards 4C
+--- Turn 98: Abe (5 cards, down) ---
+Abe draws KD from the deck
+Abe discards 3S
+--- Turn 99: Bea (6 cards, down) ---
+Bea draws QC from the deck
+Bea discards 2C
+--- Turn 100: Cy (13 cards, not down) ---
+Cy draws 10S from the deck
+Cy discards 7D
+--- Turn 101: Abe (5 cards, down) ---
+Abe draws 10C from the deck
+Abe discards 3C
+--- Turn 102: Bea (6 cards, down) ---
+Bea draws 9D from the deck
+Bea lays down: run [9D 10D JD] worth 29
+Bea discards 9S
+--- Turn 103: Cy (13 cards, not down) ---
+Cy takes 9S from the discard pile and goes down: run [5S 6S 7S 8S 9S 10S] worth 45
+Cy adds 3D to a meld on the table, now run [3D 4D 5D 6D JK(as 7D)] worth 18
+Cy adds 8D to a meld on the table, now run [3D 4D 5D 6D JK(as 7D) 8D] worth 26
+Cy adds 2D to a meld on the table, now run [2D 3D 4D 5D 6D JK(as 7D) 8D] worth 28
+Cy adds JK(as 9D) to a meld on the table, now run [2D 3D 4D 5D 6D JK(as 7D) 8D JK(as 9D)] worth 28
+Cy discards 7C
+--- Turn 104: Abe (5 cards, down) ---
+Abe takes 7C from the discard pile
+Abe discards 10C
+--- Turn 105: Bea (3 cards, down) ---
+Bea draws 8H from the deck
+Bea adds 8H to a meld on the table, now run [8H 9H 10H JH QH] worth 47
+Bea discards QC
+--- Turn 106: Cy (3 cards, down) ---
+Cy takes QC from the discard pile
+Cy lays down: run [JC QC KC] worth 30
+Cy discards 2S
+Cy wins with no cards left, after 107 turns
