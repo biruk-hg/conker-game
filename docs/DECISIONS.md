@@ -211,3 +211,23 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **The case:** if a player holds only jokers (both of them), they cannot discard, because a joker can never be discarded. If they are down they can play jokers onto runs on the table. If they are not down, they are stuck.
 - **What the engine does today:** nothing special. The player's discard is refused with a clear message. The 400 simulated games never reached this state because the bot plays its jokers.
 - **Options for later:** let such a player pass their turn, or let them discard a joker in this one case. This is your game, so it is your call. I did not want to invent a rule you never gave me.
+
+## D27. The bot moved out of the tests and into the package
+
+- **The problem:** the random-game test contained a small computer player. The simulator needed the same player, and tests are not meant to be imported by real code.
+- **The decision:** the player moved to `src/conker/bots.py` unchanged, and the test imports it from there.
+- **Why:** anything two parts of the project both need is production code, not test code. The move was committed on its own, with no behaviour change, so the commit is easy to read: the diff is a file rename plus two import lines.
+
+## D28. The simulator narrates by wrapping the game, not by changing it
+
+- **The problem:** to print "Abe draws 7H" I need to know what Abe drew. The `Game` object does not announce anything; it just changes.
+- **The options:** (a) put `print` calls inside `Game`, (b) have `Game` keep a list of events, (c) wrap `Game` in an object that looks the same from outside but writes a line after each move.
+- **The decision:** (c). `NarratedGame` holds a real `Game` and forwards every move to it. Anything it does not define (`is_over`, `players`, `table`) falls through to the real game via `__getattr__`.
+- **Why:** the rules engine has one job, and printing is not it. Option (a) would put screen code in the rules, which is exactly what the project set out to avoid. Option (b) makes every game carry a log it usually does not want.
+- **The nice side effect:** the line is written *after* the move succeeds. A move the engine refuses raises before the line is written, so the transcript only ever says things that really happened.
+
+## D29. The bot is still simple on purpose
+
+- **What the simulator shows:** across 500 games (2, 3, 4, 6 and 8 seats, 100 seeds each) 499 ended with a winner. The one that did not was an 8-seat game that hit the 400-turn cap with 34 cards still in the draw pile.
+- **Why that is not an engine bug:** the bot only goes down when it finds 41 points of *complete* melds in its own hand, and it discards at random. With 8 seats and 3 decks, hands get diluted and a bad bot can stall. A human, or a better bot, breaks that up.
+- **What it means for later:** the real computer opponent (Phase 4) needs to hold cards towards a meld instead of discarding them blindly. That is a playing-strength problem, not a rules problem.
