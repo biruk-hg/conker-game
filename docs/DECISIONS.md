@@ -140,3 +140,34 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 
 - **Decision:** when the draw pile runs out, the discards are shuffled into a new draw pile, and the top discard stays as the new discard pile. If that leaves nothing to draw, the game ends with no winner.
 - **Why:** the top-card rule is your answer. The "no winner" ending is only for the rare case where every spare card is on the table. Without it the game would hang forever, and a server would hang with it.
+
+## D18. Check everything first, then change the game
+
+```
+   move arrives
+       |
+   1. is it your turn, right step?      \
+   2. are the melds legal?               } all checks, NO changes yet
+   3. do you hold those cards?           }
+   4. is there enough value (41)?       /
+       |
+   5. only now: move the cards
+```
+
+- **Decision:** every move does all its checking before it touches the game. If any check fails, an `IllegalMove` is raised and nothing has changed.
+- **Why:** a half-finished move is the worst kind of bug. If a player's hand lost three cards and then the move failed, the game would be broken for everyone. The tests prove it by taking a snapshot before a refused move and checking it is identical afterwards.
+
+## D19. The taken discard may be part of the melds you show  **[confirm]**
+
+- **Decision:** when you go down to take the discard, the taken card is added to your hand first, so the melds you show may use it.
+- **Why:** you said the taken card does not have to be part of the melds. I read that as "optional", not "forbidden". Letting you use it is also how most rummy-style games work. If your family rule is that it must stay in your hand, it is a small change in `take_discard`.
+
+## D20. The 41 points are counted in one go  **[confirm]**
+
+- **Decision:** the melds you show when you first go down must be worth 41 or more together. Smaller melds from earlier turns do not add up.
+- **Why:** your words were "the cards they reveal must add up to 41". After you are down, any legal meld is allowed whatever it is worth.
+
+## D21. Always keep a card to discard
+
+- **Decision:** after playing cards, your hand must still hold at least one non-joker card. The check is part of every move that removes cards.
+- **Why:** you told me the last card must be a discard and a joker can never be discarded. If the engine let you play your last card, the game could end without a discard. Checking after every move keeps that impossible.
