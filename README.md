@@ -72,6 +72,8 @@ Every move is a method on `Game`. A move that breaks a rule raises `IllegalMove`
 | `docs/DECISIONS.md` | Why the code looks the way it does |
 | `docs/SAMPLE_GAME.txt` | One full game, printed by the simulator |
 | `docs/GIT_TOUR.md` | How to read this repository's history |
+| `blog/` | Short entries written as the project goes along |
+| `src/hello.py` | The first thing that ran, from week 1 |
 
 ## Roadmap
 
