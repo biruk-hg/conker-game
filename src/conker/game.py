@@ -9,10 +9,11 @@ carries out the move completely or raises `IllegalMove` and changes nothing.
 from __future__ import annotations
 
 import random
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Sequence
 
+from . import melds
 from .cards import Card, build_deck, shuffled
 from .melds import InvalidMeld, Meld, Slot, make_meld, meld_value
 
@@ -156,6 +157,43 @@ class Game:
             _require_value(laid)
         self._place(player, laid)
 
+    def extend_meld(self, player: int, meld_index: int, additions: Sequence[Slot]) -> None:
+        """Add cards to a run on the table, at either end. Only players who are down may."""
+        self._check_turn(player, Phase.ACTION)
+        me = self.players[player]
+        _require_down(me, "add cards to the table")
+        placed = self._placed(meld_index)
+        added = [slot.card for slot in additions]
+        _require_held(me.hand, added)
+        try:
+            bigger = melds.extend_meld(placed.meld, additions)
+        except InvalidMeld as error:
+            raise IllegalMove(str(error)) from error
+        _require_discardable(me.hand, added)
+        for card in added:
+            me.hand.remove(card)
+        self.table[meld_index] = replace(placed, meld=bigger)
+
+    def swap_joker(self, player: int, meld_index: int, slot_index: int, card: Card) -> Card:
+        """Put the real card where a joker stands on the table and take the joker.
+
+        Only players who are down may. Returns the joker, which is now in your hand.
+        """
+        self._check_turn(player, Phase.ACTION)
+        me = self.players[player]
+        _require_down(me, "swap a joker")
+        placed = self._placed(meld_index)
+        _require_held(me.hand, [card])
+        try:
+            changed, joker = melds.swap_joker(placed.meld, slot_index, card)
+        except InvalidMeld as error:
+            raise IllegalMove(str(error)) from error
+        _require_discardable(me.hand, [card])
+        me.hand.remove(card)
+        me.hand.append(joker)
+        self.table[meld_index] = replace(placed, meld=changed)
+        return joker
+
     def discard(self, player: int, card: Card) -> None:
         """End your turn by discarding one card. Discarding your last card wins."""
         self._check_turn(player, Phase.ACTION, Phase.DISCARD_ONLY)
@@ -183,6 +221,11 @@ class Game:
             raise IllegalMove("it is not your turn")
         if self.phase not in allowed:
             raise IllegalMove(f"you cannot do that now (it is the {self.phase.value} step)")
+
+    def _placed(self, meld_index: int) -> PlacedMeld:
+        if not 0 <= meld_index < len(self.table):
+            raise IllegalMove("there is no such meld on the table")
+        return self.table[meld_index]
 
     def _place(self, player: int, laid: list[Meld]) -> None:
         """Move already-checked melds from a hand onto the table."""
@@ -212,13 +255,23 @@ def _build_melds(pool: list[Card], specs: Sequence[Sequence[Slot]]) -> list[Meld
         except InvalidMeld as error:
             raise IllegalMove(str(error)) from error
     used = [card for meld in built for card in meld.cards]
-    if len(set(used)) != len(used):
-        raise IllegalMove("the same card cannot be used twice")
-    missing = [card for card in used if card not in pool]
-    if missing:
-        raise IllegalMove("you do not hold " + ", ".join(str(card) for card in missing))
+    _require_held(pool, used)
     _require_discardable(pool, used)
     return built
+
+
+def _require_down(player: Player, action: str) -> None:
+    if not player.is_down:
+        raise IllegalMove(f"you must go down before you can {action}")
+
+
+def _require_held(pool: list[Card], cards: list[Card]) -> None:
+    """Every card must be in `pool`, and none may appear twice."""
+    if len(set(cards)) != len(cards):
+        raise IllegalMove("the same card cannot be used twice")
+    missing = [card for card in cards if card not in pool]
+    if missing:
+        raise IllegalMove("you do not hold " + ", ".join(str(card) for card in missing))
 
 
 def _require_value(laid: list[Meld]) -> None:
