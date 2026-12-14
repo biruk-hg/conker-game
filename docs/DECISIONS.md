@@ -231,3 +231,45 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **What the simulator shows:** across 500 games (2, 3, 4, 6 and 8 seats, 100 seeds each) 499 ended with a winner. The one that did not was an 8-seat game that hit the 400-turn cap with 34 cards still in the draw pile.
 - **Why that is not an engine bug:** the bot only goes down when it finds 41 points of *complete* melds in its own hand, and it discards at random. With 8 seats and 3 decks, hands get diluted and a bad bot can stall. A human, or a better bot, breaks that up.
 - **What it means for later:** the real computer opponent (Phase 4) needs to hold cards towards a meld instead of discarding them blindly. That is a playing-strength problem, not a rules problem.
+
+## D30. The browser is sent a view, not the game
+
+- **The problem:** a `Game` knows every hand. If the server sent a `Game` to the browser, every player could read every other hand out of the browser's network tab, and the game would be pointless.
+- **The decision:** `conker/view.py` turns a `Game` into the part of it one seat may see — your hand card by card, the table in full, everyone else as a number, the piles as sizes plus the face-up top discard.
+- **Why a separate module:** the engine should not have to think about who is looking. `view.py` has no move code in it at all; it only reads.
+- **How it is held in place:** `test_you_never_see_another_hand` walks the whole payload, collects every card id anywhere in it, and fails if any of them is in another player's hand. A field added carelessly later will trip that test.
+
+## D31. The rules are never written twice
+
+- **The problem:** the browser has to show "you have 30 of the 41 points you need" while you are still choosing cards. The obvious way is to add up the points in JavaScript.
+- **Why that is a trap:** there would then be two copies of the scoring rules, in two languages. The day one changes and the other does not, the screen lies to the player and the bug is nearly invisible.
+- **The decision:** `POST /api/games/{id}/check` builds the melds with the real engine, returns what each is worth, and changes nothing. The browser prints the answer.
+- **The cost:** a network round trip every time you set a meld aside. On a card game that is not noticeable, and it buys a guarantee that the screen and the rules can never disagree.
+
+## D32. An illegal move is a 400, not a crash and not a silent fix
+
+- **What happens:** the engine raises `IllegalMove` with a sentence meant for a person ("you need 41 points to go down"). The API turns that into HTTP 400 carrying the same sentence, and the browser shows it.
+- **Why it is safe:** the engine validates before it mutates (D-earlier), so a refused move leaves the game exactly as it was. `test_an_illegal_move_changes_nothing` compares the whole view before and after.
+- **What is not done:** the server never quietly corrects a bad move into a good one. If the browser asks for something impossible, that is a bug in the browser and it should be visible.
+
+## D33. The computers play inside your request
+
+- **The problem:** after you discard, two or three computer players have to take their turns. Doing that in the background means the browser has to poll, or hold a socket open, to find out when it is your turn again.
+- **The decision:** the server plays all the computer turns before it answers, so every response hands back a game where it is your turn.
+- **Why:** it removes polling, sockets, and the whole class of "the screen is showing a stale game" bug, for a handful of milliseconds of work.
+- **When this stops being right:** Phase 3, when there are real people in the other seats. Then the server genuinely cannot finish their turns for them, and a websocket arrives. The move methods do not change; only who calls them.
+
+## D34. Games live in memory, with a limit
+
+- **Today:** a dictionary of game id to game. A restart loses every game in progress.
+- **Why that is acceptable now:** a database is Phase 3 work, and it would be designed around rooms and real players, which do not exist yet. Building it now would mean building it twice.
+- **The limit:** 500 games, oldest dropped first. Without a ceiling, anyone could press Deal in a loop until the machine ran out of memory. That is a one-line fix today and an incident later.
+- **The symptom to expect:** a game id that has been dropped answers 404 with "start a new one", which is what the browser already handles.
+
+## D35. The design came from the game, not from a template
+
+- **The surface:** a deep pine green with a faint woven texture, not casino felt. This game came off a family table.
+- **The accent:** one amber, and it means exactly two things — it is your turn, or this is what you have picked up. Nothing is amber for decoration.
+- **The wordmark:** ኮንከር in Noto Serif Ethiopic, which is the typeface that exists for that script.
+- **The one piece of motion:** the deal. Everything else moves only in answer to a click, and all of it stops if the browser asks for reduced motion.
+- **A bug the design review found:** at 390px wide the title screen was still on the page underneath the table. `[hidden]` sets `display: none`, but any class with its own `display` beats it. The fix is one rule; the lesson is that the layout has to be looked at on a phone, not reasoned about.

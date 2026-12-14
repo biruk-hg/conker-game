@@ -55,3 +55,30 @@ python3 -m pytest -q                                 # green
 2. `docs/DECISIONS.md`: why each choice was made (D1 to D26).
 3. `git log --reverse --oneline`: how the work unfolded.
 4. For each feature, `git show` the `test:` commit first, then the `feat:` commit after it. The tests say what should happen. The code says how.
+
+## Phase 2: the web app
+
+The same rhythm as Phase 1 — a `test:` commit that fails, then a `feat:` commit that makes it
+pass — now applied to the server and the browser. Four pairs are worth reading in order:
+
+```bash
+git log --oneline --reverse main
+```
+
+1. **The view.** `test: describe the per-player view...` then `feat: add the per-player view...`.
+   Check out the test commit and run `python -m pytest tests/test_view.py` to watch it fail, then
+   move forward one commit and watch it pass.
+2. **The API.** The test commit lays down the rules of the HTTP layer before any of it exists.
+3. **The check endpoint.** The test says the browser must be able to score melds without playing
+   them. Read the commit message for why that endpoint exists at all.
+4. **The hardening.** `test: a public server needs a health check, headers and a memory limit`.
+
+One commit is not a pair: `fix: a hidden section was still being shown`. That is what a bug fix
+looks like in this repository — the message says what was wrong, why the CSS behaved that way,
+and how it was found (a screenshot at 390px, not reasoning).
+
+To see a single file's whole story:
+
+```bash
+git log --oneline --follow -- src/conker/web/api.py
+```
