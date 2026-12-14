@@ -31,6 +31,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* A `display` rule in a class beats the `hidden` attribute, so a hidden
+   section keeps showing. This has to win. */
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -269,7 +273,15 @@ button { font: inherit; cursor: pointer; }
 
 /* melds */
 
-.melds-area { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+/* With one meld down, a table pinned to the top looks like a bug. Centre it. */
+.melds-area {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
 
 .melds {
   display: flex;
@@ -569,8 +581,6 @@ dialog .ghost:hover { background: var(--paper-shade); color: var(--ink); }
 }
 
 /* ───────────────── the going-down tray ───────────────── */
-
-.tray[hidden] { display: none; }
 
 .tray {
   display: flex;
