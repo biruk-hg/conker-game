@@ -105,3 +105,38 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **Decision:** `extend_meld` joins the new cards onto the old ones and calls `make_meld` on the result. It has no rules of its own.
 - **Why:** every way to break a run (a gap, a wrong suit, an ace wrapping around) is already caught by `make_meld`. A second set of rules would have to be kept in step with the first.
 - **Also:** melds never change in place. A new `Meld` is returned and the old one is untouched, so a failed move cannot leave a half-changed meld behind.
+
+## D13. A turn is a small state machine
+
+```
+   DISCARD_ONLY  (starter's first turn)
+        |
+        v               +---------------------------+
+      DRAW  ----------> ACTION                      |
+        ^   take a card   | play melds, extend, swap |
+        |                 v                          |
+        +------------  discard  -------------------->+ (hand empty? -> OVER)
+```
+
+- **Decision:** the game always sits in one phase: `DISCARD_ONLY`, `DRAW`, `ACTION` or `OVER`. Each move says which phases it is allowed in.
+- **Why:** "draw is always required first, discard is always last" becomes one check (`_check_turn`) instead of flags scattered through the code. It also gives the web page a simple answer to "what can this player do right now?".
+
+## D14. Every move names the player making it
+
+- **Decision:** `game.discard(player, card)`, not `game.discard(card)`.
+- **Why:** the engine itself refuses moves from the wrong seat. Later, when a web server sits in front of it, nobody can cheat by sending a request for someone else's turn. Enforcing the rules in the engine means the server cannot forget to.
+
+## D15. The random generator is passed in
+
+- **Decision:** `Game.new(3, rng=random.Random(42))` deals the same game every time. If you pass nothing, it is random.
+- **Why:** tests need reproducible games. It will also let a finished game be replayed move by move later.
+
+## D16. The starter's first turn is discard-only  **[confirm]**
+
+- **Decision:** the player dealt 14 cards only discards on their first turn. They cannot go down first.
+- **Why:** you said they start "by getting rid of a card". Allowing a go-down on turn one is possible but unusual, and it is easy to allow later.
+
+## D17. Reshuffling and the empty-deck edge case  **[confirm]**
+
+- **Decision:** when the draw pile runs out, the discards are shuffled into a new draw pile, and the top discard stays as the new discard pile. If that leaves nothing to draw, the game ends with no winner.
+- **Why:** the top-card rule is your answer. The "no winner" ending is only for the rare case where every spare card is on the table. Without it the game would hang forever, and a server would hang with it.
