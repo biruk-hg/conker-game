@@ -1,1 +1,3 @@
-pytest==9.1.1
+# Everything you need to work on the project, including the tests.
+# The runtime dependencies themselves are declared in pyproject.toml.
+-e .[dev]

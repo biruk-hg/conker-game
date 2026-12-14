@@ -239,3 +239,39 @@ def test_your_own_moves_are_written_in_the_second_person(client):
     for line in mine:
         assert " draws " not in line and " discards " not in line and " takes " not in line, line
     assert any(line.startswith("You discard ") for line in mine)
+
+
+# ----- the things a public server needs ------------------------------------------
+
+
+def test_there_is_a_health_check(client):
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+
+
+def test_every_page_carries_security_headers(client):
+    headers = client.get("/").headers
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["referrer-policy"] == "no-referrer"
+    assert "content-security-policy" in headers
+    assert "frame-ancestors 'none'" in headers["content-security-policy"]
+
+
+def test_old_games_are_forgotten_so_memory_cannot_grow_without_end(client):
+    from conker.web import api
+
+    for _ in range(api.MAX_GAMES + 5):
+        client.post("/api/games", json={"players": 2})
+    assert len(games) <= api.MAX_GAMES
+
+
+def test_a_forgotten_game_says_so_instead_of_crashing(client):
+    from conker.web import api
+
+    first = new_game(client, players=2)["game_id"]
+    for _ in range(api.MAX_GAMES + 1):
+        client.post("/api/games", json={"players": 2})
+    response = client.get(f"/api/games/{first}")
+    assert response.status_code == 404
+    assert "new one" in response.json()["detail"]
