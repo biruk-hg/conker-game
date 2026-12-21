@@ -46,7 +46,8 @@ Pass the same `--seed` to replay a game exactly. A full game is saved in
 ## The rules, briefly
 
 A **run** is three or more cards of one suit in a row (5♦ 6♦ 7♦). The ace sits at either end but
-a run never wraps round from king to ace. **Four of a kind** is one rank in all four suits.
+a run never wraps round from king to ace. A **set** is three or four cards of one rank, each in a
+different suit (9♠ 9♥ 9♦); a three can be grown to four later by anyone who is down.
 
 **Going down** is your first time laying melds, and they must be worth **41 points or more**
 together. Royals are 10. The ace is 11 in a four of a kind or at the top of a run, otherwise 1.
@@ -94,7 +95,7 @@ the browser's network tab.
 python3 -m pytest
 ```
 
-191 tests. The ones that earn their keep:
+208 tests. The ones that earn their keep:
 
 | Test | What it protects |
 | --- | --- |

@@ -91,27 +91,39 @@ class Session:
     game: Game
     rng: random.Random
     log: list[str] = field(default_factory=list)
+    stuck: bool = False
 
     @property
     def narrated(self) -> NarratedGame:
         return NarratedGame(self.game, self.log)
 
-    def let_the_computers_play(self) -> None:
-        """Play every computer turn until it is the human's turn again."""
-        for _ in range(500):
-            if self.game.is_over or self.game.current == HUMAN_SEAT:
-                return
-            if not play_turn(self.narrated, self.rng):
-                self.log.append(
-                    f"{self.game.players[self.game.current].name} holds only jokers and cannot discard, "
-                    "so the game is stuck"
-                )
-                return
+    def play_one_computer_turn(self) -> bool:
+        """Play a single computer turn. False if there was nothing to play.
+
+        One turn, not all of them. The browser calls this once per computer,
+        waiting in between, so their moves can be watched rather than arriving
+        in a lump.
+        """
+        if self.stuck or self.game.is_over or self.game.current == HUMAN_SEAT:
+            return False
+        if not play_turn(self.narrated, self.rng):
+            # Only jokers in hand and nothing to play them on. Nobody can move
+            # again, so say so rather than leaving the turn with a player who
+            # will never give it back.
+            self.stuck = True
+            self.log.append(
+                f"{self.game.players[self.game.current].name} holds only jokers and cannot discard. "
+                "Nobody can move, so the game ends with no winner."
+            )
+            return False
+        return True
 
     def reply(self) -> dict:
         name = self.game.players[HUMAN_SEAT].name
+        view = game_view(self.game, HUMAN_SEAT)
+        view["stuck"] = self.stuck
         return {
-            "view": game_view(self.game, HUMAN_SEAT),
+            "view": view,
             "log": [in_your_voice(line, name) for line in self.log[-MAX_LOG_LINES:]],
         }
 
@@ -209,7 +221,6 @@ def create_game(request: NewGame) -> dict:
     session.log.append(
         f"First turn goes to {game.players[game.current].name}, who holds 14 cards and may only discard."
     )
-    session.let_the_computers_play()
     game_id = uuid.uuid4().hex
     remember(game_id, session)
     return {"game_id": game_id, "seed": seed, **session.reply()}
@@ -251,8 +262,20 @@ def make_move(game_id: str, move: Move) -> dict:
         raise HTTPException(400, str(problem)) from problem
     except IndexError:
         raise HTTPException(400, "there is no meld there") from None
-    session.let_the_computers_play()
     return session.reply()
+
+
+@app.post("/api/games/{game_id}/advance")
+def advance(game_id: str) -> dict:
+    """Play one computer turn, if it is a computer's turn.
+
+    The browser calls this on a timer so the other players appear to think.
+    Nothing happens when the turn is yours, the game is over, or nobody can
+    move; `advanced` says which it was.
+    """
+    session = _session(game_id)
+    played = session.play_one_computer_turn()
+    return {"advanced": played, **session.reply()}
 
 
 class Proposal(BaseModel):

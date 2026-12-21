@@ -22,7 +22,7 @@ This file is the source of truth. The code and its tests are written to match it
 | --- | --- |
 | 2 to 10 | Face value |
 | Jack, Queen, King | 10 each |
-| Ace | 11 inside a run next to a King (Q-K-A), or inside a four of a kind. Otherwise 1 |
+| Ace | 11 inside a run next to a King (Q-K-A), or inside a set. Otherwise 1 |
 | Joker | 0 (it still stands in for any card inside a meld) |
 
 ## Melds
@@ -30,8 +30,8 @@ This file is the source of truth. The code and its tests are written to match it
 A meld is a group of cards laid face-up on the table.
 
 - **Run:** 3 or more consecutive cards of one suit, such as 8-7-6-5-4 of hearts. The order you lay them in does not matter. An Ace can be low (A-2-3) or high (Q-K-A). Runs never wrap around (K-A-2 is not a run).
-- **Four of a kind:** four cards of the same rank in four different suits. With several decks, a repeated suit does not count.
-- **Joker:** stands in for any card in a run or four of a kind. A joker can be discarded only as your last card, which wins the game. At any other time it cannot be thrown away.
+- **Set:** three or four cards of the same rank, each in a different suit. Three of a kind counts. With several decks in play a hand can hold the same card twice, and two nines of spades are still two nines of spades: a repeated suit does not count.
+- **Joker:** stands in for any card in a run or a set. A joker can be discarded only as your last card, which wins the game. At any other time it cannot be thrown away.
 
 ## A turn
 
@@ -50,6 +50,7 @@ A meld is a group of cards laid face-up on the table.
 - After going down you may lay more melds later, but every meld on the table can be extended by any other player who is also down. Extra melds can help your opponents.
 - Only players who are down may add cards to melds on the table.
 - A run can be extended at either end, as long as it stays a valid run.
+- A three of a kind can be grown to four by adding the one suit it is missing. A four of a kind is full.
 - A joker on the table can be taken by a player who is down, if they put the real card in its place. They keep the joker.
 
 ## Winning

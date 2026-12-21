@@ -10,12 +10,20 @@
 'use strict';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+/* How long a computer appears to think before it moves. Without this its turn
+ * lands in a few milliseconds and you never see it happen: cards simply are
+ * somewhere else. The wobble is there so a round of three does not tick past
+ * like a metronome. */
+const THINKING_MS = 750;
+const THINKING_WOBBLE_MS = 450;
 const PIPS = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const SUIT_NAMES = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
 const RED = ['H', 'D'];
 
 const state = {
   gameId: null,
+  turnLoop: 0,          // counts up, so an abandoned game's timer does nothing
   view: null,
   log: [],
   players: 3,
@@ -50,6 +58,41 @@ function absorb(data) {
   state.staged = [];
   state.stagedInfo = null;
   render();
+  letTheComputersPlay();
+}
+
+function pause(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/* Each computer turn is its own request, with a pause in front of it, so you
+ * watch them play one after another instead of being handed the finished
+ * round. `turnLoop` is bumped whenever a new game starts, which stops a timer
+ * left over from the last one from quietly carrying on. */
+async function letTheComputersPlay() {
+  const loop = state.turnLoop;
+  while (
+    state.turnLoop === loop
+    && state.view
+    && !state.view.your_turn
+    && !state.view.is_over
+    && !state.view.stuck
+  ) {
+    await pause(THINKING_MS + Math.random() * THINKING_WOBBLE_MS);
+    if (state.turnLoop !== loop) return;
+    let data;
+    try {
+      data = await send(`/api/games/${state.gameId}/advance`, {});   // a body makes it a POST
+    } catch (problem) {
+      say(problem.message, true);
+      return;
+    }
+    if (state.turnLoop !== loop) return;
+    state.view = data.view;
+    state.log = data.log || [];
+    render();
+    if (!data.advanced) return;
+  }
 }
 
 /* ───────────────── drawing cards ───────────────── */
@@ -220,7 +263,9 @@ function meldElement(placed) {
 
   if (canAddTo(placed)) {
     box.classList.add('can-take');
-    box.title = 'Add the cards you have picked to this run';
+    box.title = placed.kind === 'run'
+      ? 'Add the cards you have picked to this run'
+      : 'Add the missing suit to this set';
     box.addEventListener('click', () => extendMeld(placed.index));
   }
   return box;
@@ -413,7 +458,10 @@ function discardTopId() {
 function canAddTo(placed) {
   const view = state.view;
   if (!view.your_turn || view.phase !== 'action' || !view.you.is_down) return false;
-  return placed.kind === 'run' && pickedInHand().length > 0;
+  if (pickedInHand().length === 0) return false;
+  // A run grows at either end. A three of a kind grows to four. A four of a
+  // kind has nowhere left to go.
+  return placed.kind === 'run' || placed.slots.length < 4;
 }
 
 function canSwapHere(slot) {
@@ -436,14 +484,8 @@ function renderControls() {
   const view = state.view;
   const holder = $('controls');
   holder.replaceChildren();
-  if (view.is_over) return;
-  if (!view.your_turn) {
-    holder.append(Object.assign(document.createElement('span'), {
-      className: 'message',
-      textContent: 'The computer is playing.'
-    }));
-    return;
-  }
+  if (view.is_over || view.stuck) return;
+  if (!view.your_turn) return;
 
   const picked = pickedInHand();
   const one = picked.length === 1 ? picked[0] : null;
@@ -524,8 +566,10 @@ function renderTurnNote() {
     note.textContent = view.phase === 'draw'
       ? 'Your turn — take a card.'
       : 'Your turn — play what you like, then discard.';
+  } else if (view.stuck) {
+    note.textContent = 'Nobody can move. The game ends with no winner.';
   } else {
-    note.textContent = `${view.players[view.current].name} is playing.`;
+    note.textContent = `${view.players[view.current].name} is thinking…`;
   }
 }
 
@@ -544,7 +588,7 @@ function render() {
   renderSelection();
   renderControls();
   renderLog();
-  if (state.view.is_over) showResult();
+  if (state.view.is_over || state.view.stuck) showResult();
 }
 
 /* ───────────────── moves ───────────────── */
@@ -697,9 +741,9 @@ function showResult() {
   const view = state.view;
   const dialog = $('result');
   if (dialog.open) return;
-  $('result-line').textContent = view.winner === view.seat
-    ? 'You win. Every card gone.'
-    : `${view.winner_name} wins.`;
+  if (view.stuck) $('result-line').textContent = 'Nobody can move. The game ends with no winner.';
+  else if (view.winner === view.seat) $('result-line').textContent = 'You win. Every card gone.';
+  else $('result-line').textContent = `${view.winner_name} wins.`;
   dialog.showModal();
 }
 
@@ -707,14 +751,14 @@ function showResult() {
 
 async function deal() {
   $('deal').disabled = true;
+  state.turnLoop += 1;        // any timer from the last game stops here
   try {
     const data = await send('/api/games', { players: state.players, name: 'You' });
     state.gameId = data.game_id;
     $('start').hidden = true;
     $('table').hidden = false;
-    absorb(data);
     state.handOrder = sortedBySuit(data.view.you.hand).map((card) => card.id);
-    render();
+    absorb(data);
     $('hand').classList.add('dealing');
     setTimeout(() => $('hand').classList.remove('dealing'), 900);
   } catch (problem) {
@@ -753,6 +797,7 @@ function wireUp() {
   $('again').addEventListener('click', () => { $('result').close(); deal(); });
   $('quit').addEventListener('click', () => {
     if ($('result').open) $('result').close();
+    state.turnLoop += 1;
     state.gameId = null;
     state.view = null;
     state.handOrder = [];

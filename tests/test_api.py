@@ -61,22 +61,39 @@ def test_seat_counts_outside_the_rules_are_refused(client):
         assert response.status_code == 422, players
 
 
-def test_it_is_always_your_turn_when_the_server_hands_back_control(client):
-    """The computers play their turns inside the request, so you never wait."""
-    body = new_game(client)
+def test_the_computers_do_not_play_until_they_are_asked_to(client):
+    """One computer turn per request, so the browser can pause between them.
+
+    They used to all play inside whichever request you sent, which meant their
+    whole round arrived in one lump and you could not see it happen.
+    """
+    body = new_game(client, players=3, seed=7)
     view = body["view"]
-    assert view["your_turn"] or view["is_over"]
+    if not view["your_turn"]:
+        assert view["players"][view["current"]]["is_you"] is False
 
 
 def move(client, game_id, **payload):
     return client.post(f"/api/games/{game_id}/move", json=payload)
 
 
+def advance_to_you(client, gid, view):
+    """Play computer turns, one request each, until it is your turn again."""
+    for _ in range(40):
+        if view["your_turn"] or view["is_over"] or view["stuck"]:
+            return view
+        response = client.post(f"/api/games/{gid}/advance")
+        assert response.status_code == 200, response.text
+        view = response.json()["view"]
+    raise AssertionError("the computers never handed the turn back")
+
+
 def test_an_illegal_move_is_a_400_with_a_readable_reason(client):
     body = new_game(client)
     gid = body["game_id"]
+    view = advance_to_you(client, gid, body["view"])
     # On the first turn the starter may only discard, so drawing is refused.
-    if body["view"]["phase"] == "discard_only":
+    if view["phase"] == "discard_only":
         response = move(client, gid, action="draw")
         assert response.status_code == 400
         assert "discard" in response.json()["detail"].lower()
@@ -91,10 +108,48 @@ def test_an_illegal_move_changes_nothing(client):
     assert before == after
 
 
+def test_advance_plays_exactly_one_computer_turn(client):
+    body = new_game(client, players=3, seed=7)
+    gid, view = body["game_id"], body["view"]
+    if view["your_turn"]:
+        return
+    before = view["current"]
+    after = client.post(f"/api/games/{gid}/advance").json()["view"]
+    assert after["current"] != before
+
+
+def test_advance_does_nothing_when_it_is_your_turn(client):
+    body = new_game(client, players=3, seed=7)
+    gid = body["game_id"]
+    view = advance_to_you(client, gid, body["view"])
+    if not view["your_turn"]:
+        return
+    again = client.post(f"/api/games/{gid}/advance").json()
+    assert again["view"] == view
+    assert again["advanced"] is False
+
+
+def test_a_game_nobody_can_finish_is_reported_as_stuck_not_frozen(client):
+    """A computer holding only jokers cannot discard. The game has to say so,
+    or the player is left staring at a table that will never move again."""
+    from conker.cards import Card
+
+    body = new_game(client, players=2, seed=3)
+    gid = body["game_id"]
+    session = games[gid]
+    game = session.game
+    game.current = 1
+    game.phase = game.phase.__class__("action")
+    game.players[1].hand[:] = [Card(9500, "JOKER", None), Card(9501, "JOKER", None)]
+    result = client.post(f"/api/games/{gid}/advance").json()
+    assert result["view"]["stuck"] is True
+    assert any("cannot" in line or "stuck" in line for line in result["log"])
+
+
 def test_you_can_play_a_whole_turn(client):
     body = new_game(client, players=2, seed=3)
     gid = body["game_id"]
-    view = body["view"]
+    view = advance_to_you(client, gid, body["view"])
     if view["phase"] == "draw":
         response = move(client, gid, action="draw")
         assert response.status_code == 200, response.text
@@ -105,13 +160,13 @@ def test_you_can_play_a_whole_turn(client):
     assert response.status_code == 200, response.text
     after = response.json()["view"]
     assert card["id"] not in [c["id"] for c in after["you"]["hand"]]
-    assert after["your_turn"] or after["is_over"]
+    assert advance_to_you(client, gid, after)["your_turn"] or after["is_over"]
 
 
 def test_the_log_says_what_happened(client):
     body = new_game(client, players=2, seed=3)
     gid = body["game_id"]
-    view = body["view"]
+    view = advance_to_you(client, gid, body["view"])
     if view["phase"] == "draw":
         view = move(client, gid, action="draw").json()["view"]
     card = next(c for c in view["you"]["hand"] if not c["is_joker"])
@@ -124,7 +179,8 @@ def test_no_response_ever_carries_another_players_cards(client):
     body = new_game(client, players=2, seed=3)
     gid, view = body["game_id"], body["view"]
     for _ in range(300):
-        if view["is_over"]:
+        view = advance_to_you(client, gid, view)
+        if view["is_over"] or view["stuck"]:
             break
         if view["phase"] == "draw":
             view = move(client, gid, action="draw").json()["view"]
@@ -230,6 +286,7 @@ def test_your_own_moves_are_written_in_the_second_person(client):
     """"You draws 7H" is wrong English. The log must say "You draw 7H"."""
     body = new_game(client, players=2, seed=3)
     gid, view = body["game_id"], body["view"]
+    view = advance_to_you(client, gid, view)
     if view["phase"] == "draw":
         view = move(client, gid, action="draw").json()["view"]
     card = next(c for c in view["you"]["hand"] if not c["is_joker"])
