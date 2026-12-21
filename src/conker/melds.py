@@ -19,7 +19,8 @@ RUN = "run"
 SET = "set"
 
 MIN_RUN_LENGTH = 3
-SET_SIZE = 4
+MIN_SET_SIZE = 3
+MAX_SET_SIZE = 4
 
 ACE_LOW = 1
 ACE_HIGH = 14
@@ -118,9 +119,13 @@ def meld_value(meld: Meld) -> int:
 
 
 def extend_meld(meld: Meld, additions: Sequence[Slot]) -> Meld:
-    """A bigger run made by adding cards at either end. The old meld is untouched."""
-    if meld.kind != RUN:
-        raise InvalidMeld("only runs can be extended; a four of a kind is already full")
+    """A bigger meld made by adding cards. The old meld is untouched.
+
+    A run grows at either end. A three of a kind grows to four by adding the
+    one suit it is missing. A four of a kind has nowhere left to go.
+    """
+    if meld.kind == SET and len(meld.slots) >= MAX_SET_SIZE:
+        raise InvalidMeld("a four of a kind is already full")
     if not additions:
         raise InvalidMeld("there is nothing to add")
     try:
@@ -153,8 +158,18 @@ def _points(rank: str, ace_is_high: bool) -> int:
 
 
 def _make_set(slots: tuple[Slot, ...]) -> Meld:
-    if len(slots) != SET_SIZE or len({slot.suit for slot in slots}) != SET_SIZE:
-        raise InvalidMeld("a four of a kind needs exactly 4 cards of the same rank in 4 different suits")
+    """Three or four cards of one rank, each in a different suit.
+
+    Several decks are in play at most table sizes, so a hand can hold the same
+    card twice. Two nines of spades are still two nines of spades: a set is
+    counted by suit, not by card.
+    """
+    if not MIN_SET_SIZE <= len(slots) <= MAX_SET_SIZE:
+        raise InvalidMeld(
+            f"a set is {MIN_SET_SIZE} or {MAX_SET_SIZE} cards of one rank, not {len(slots)}"
+        )
+    if len({slot.suit for slot in slots}) != len(slots):
+        raise InvalidMeld("a set needs its cards in different suits")
     return Meld(SET, tuple(sorted(slots, key=lambda slot: SUITS.index(slot.suit))))
 
 

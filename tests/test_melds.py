@@ -53,23 +53,28 @@ def test_invalid_runs(text, reason):
         meld(text)
 
 
-@pytest.mark.parametrize("text", ["7H 7S 7D 7C", "AH AS AD AC", "7H 7S 7D JK=7C"])
-def test_valid_fours_of_a_kind(text):
+@pytest.mark.parametrize(
+    "text",
+    ["7H 7S 7D 7C", "AH AS AD AC", "7H 7S 7D JK=7C", "7H 7S 7D", "7H 7S JK=7C"],
+)
+def test_valid_sets(text):
     assert meld(text).kind == SET
 
 
 @pytest.mark.parametrize(
     "text",
-    [
-        "7H 7S 7D",
-        "7H 7H 7D 7C",
-        "7H 7S 7D JK=7S",
-        "7H 7S 7D 7C JK=7H",
-    ],
+    ["7H 7H 7D 7C", "7H 7S 7D JK=7S"],
 )
-def test_invalid_fours_of_a_kind(text):
-    with pytest.raises(InvalidMeld, match="four of a kind"):
+def test_a_set_cannot_repeat_a_suit(text):
+    """Three of a kind is legal now, so the old case "7H 7S 7D" moved up to
+    the list above. These two repeat a suit, which is still not a set."""
+    with pytest.raises(InvalidMeld, match="different suits"):
         meld(text)
+
+
+def test_a_set_cannot_be_longer_than_four():
+    with pytest.raises(InvalidMeld, match="3 or 4 cards"):
+        meld("7H 7S 7D 7C JK=7H")
 
 
 def test_the_same_card_cannot_be_used_twice():
