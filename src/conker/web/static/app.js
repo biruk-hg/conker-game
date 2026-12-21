@@ -30,6 +30,7 @@ const state = {
   picked: new Set(),     // card ids you have lifted out of your hand
   jokerRoles: new Map(), // card id -> { rank, suit }, what a picked joker stands for
   staged: [],            // melds you are holding, ready to go down with
+  dragging: false,       // true while a card is off the row, following the pointer
   handOrder: [],         // the order you have put your own cards in
   stagedInfo: null       // the server's verdict on the staged melds
 };
@@ -54,11 +55,27 @@ function absorb(data) {
   state.view = data.view;   // state.handOrder survives: the order is yours, not the server's
   state.log = data.log || [];
   state.picked.clear();
-  state.jokerRoles.clear();
-  state.staged = [];
-  state.stagedInfo = null;
+  keepWhatIsStillYours();
   render();
+  if (state.staged.length > 0) scoreStaged();
   letTheComputersPlay();
+}
+
+/* Melds you have set aside stay set aside.
+ *
+ * They used to be swept away by every reply from the server, which meant that
+ * putting a meld in the tray and then drawing a card threw the meld back into
+ * your hand. The tray now empties only when you break a meld up yourself or
+ * when you play it — and a meld is dropped here if its cards have left your
+ * hand, which is exactly what playing it does.
+ */
+function keepWhatIsStillYours() {
+  const held = new Set(state.view.you.hand.map((card) => card.id));
+  state.staged = state.staged.filter((spec) => spec.every((slot) => held.has(slot.card_id)));
+  for (const id of [...state.jokerRoles.keys()]) {
+    if (!held.has(id)) state.jokerRoles.delete(id);
+  }
+  if (state.staged.length === 0) state.stagedInfo = null;
 }
 
 function pause(ms) {
@@ -325,20 +342,26 @@ function renderHand() {
     }));
 }
 
-/* Dragging works by moving the real element, not a copy of it, so the other
- * cards slide out of the way on their own and there is nothing to clean up
- * afterwards. A press that never moves is a click.
+/* Picking a card up.
  *
- * Two things learned the hard way, both of them written down because they
- * are not obvious from reading the code:
+ * The card leaves the row and follows your finger, and a gap opens where it
+ * would land if you let go. That is the whole trick: the thing you are moving
+ * is under your hand, and the place it will end up is visible before you
+ * commit to it.
+ *
+ * The first version of this left the card in the row and re-inserted it as
+ * the pointer passed each neighbour. It worked, but the card jumped from slot
+ * to slot instead of moving, so it never felt like holding a card.
+ *
+ * Two things are worth knowing about the code:
  *
  * 1. The listeners go on the window, not on the card. Moving a node in the
  *    DOM detaches it for an instant, and the browser drops pointer capture
  *    when that happens, so a card listening to its own pointermove stops
  *    hearing anything the moment it first moves.
- * 2. The move is skipped when the card is already where it belongs. Without
- *    that check every pointermove rips the card out and puts it straight
- *    back, which is what broke it the first time.
+ * 2. Nothing re-draws while you are dragging. A computer finishing its turn
+ *    mid-drag would otherwise rebuild the row and take the card out of your
+ *    hand.
  */
 const DRAG_THRESHOLD = 5;
 
@@ -349,28 +372,65 @@ function beginDrag(event, element, card) {
   const startX = event.clientX;
   const startY = event.clientY;
   let moved = false;
+  let gap = null;
+  let grabX = 0;
+  let grabY = 0;
+
+  const follow = (x, y) => {
+    element.style.left = `${x - grabX}px`;
+    element.style.top = `${y - grabY}px`;
+  };
+
+  const lift = () => {
+    const box = element.getBoundingClientRect();
+    grabX = startX - box.left;
+    grabY = startY - box.top;
+
+    gap = document.createElement('div');
+    gap.className = 'card-gap';
+    gap.style.width = `${box.width}px`;
+    gap.style.height = `${box.height}px`;
+    hand.insertBefore(gap, element);
+
+    element.style.width = `${box.width}px`;
+    element.style.height = `${box.height}px`;
+    element.classList.add('dragging');
+    document.body.append(element);      // out of the row, so it can go anywhere
+    follow(startX, startY);
+    state.dragging = true;
+  };
 
   const onMove = (move) => {
     if (!moved && Math.hypot(move.clientX - startX, move.clientY - startY) < DRAG_THRESHOLD) return;
     if (!moved) {
       moved = true;
-      hand.classList.add('reordering');
-      element.classList.add('dragging');
+      lift();
     }
-    const before = cardAfterPointer(hand, element, move.clientX, move.clientY);
-    if (before === element.nextSibling) return;          // already in place
-    if (before) hand.insertBefore(element, before);
-    else hand.append(element);
+    follow(move.clientX, move.clientY);
+    const before = cardAfterPointer(hand, gap, move.clientX, move.clientY);
+    if (before === gap.nextSibling) return;       // the gap is already there
+    if (before) hand.insertBefore(gap, before);
+    else hand.append(gap);
   };
 
   const stop = () => {
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', stop);
     window.removeEventListener('pointercancel', stop);
-    hand.classList.remove('reordering');
+    if (!moved) {
+      togglePick(card);
+      return;
+    }
+    hand.insertBefore(element, gap);
+    gap.remove();
     element.classList.remove('dragging');
-    if (moved) rememberHandOrder();
-    else togglePick(card);
+    element.style.left = '';
+    element.style.top = '';
+    element.style.width = '';
+    element.style.height = '';
+    state.dragging = false;
+    rememberHandOrder();
+    render();                                      // catch up on anything missed
   };
 
   window.addEventListener('pointermove', onMove);
@@ -378,12 +438,12 @@ function beginDrag(event, element, card) {
   window.addEventListener('pointercancel', stop);
 }
 
-/* Which card should the dragged one be dropped in front of? The hand wraps
- * onto more than one row, so a card on a lower row always comes later, and
- * within a row it is decided by the middle of each card. */
-function cardAfterPointer(hand, dragged, x, y) {
+/* Which card should the gap sit in front of? The hand wraps onto more than one
+ * row, so a card on a lower row always comes later, and within a row it is
+ * decided by the middle of each card. */
+function cardAfterPointer(hand, gap, x, y) {
   for (const child of hand.children) {
-    if (child === dragged) continue;
+    if (child === gap) continue;
     const box = child.getBoundingClientRect();
     if (y < box.bottom && (y < box.top || x < box.left + box.width / 2)) return child;
   }
@@ -392,7 +452,9 @@ function cardAfterPointer(hand, dragged, x, y) {
 
 function rememberHandOrder() {
   const staged = state.staged.flat().map((spec) => spec.card_id);
-  const shown = [...$('hand').children].map((child) => Number(child.dataset.id));
+  const shown = [...$('hand').children]
+    .filter((child) => child.dataset.id !== undefined)
+    .map((child) => Number(child.dataset.id));
   state.handOrder = [...shown, ...staged.filter((id) => !shown.includes(id))];
 }
 
@@ -415,12 +477,16 @@ function renderTray() {
     return box;
   }));
   const info = state.stagedInfo;
+  const label = tray.querySelector('.tray-label');
+  label.textContent = info && info.already_down ? 'To lay down' : 'Going down';
   if (!info) {
     $('tray-total').textContent = '…';
   } else if (!info.ok) {
     $('tray-total').textContent = info.problem;
   } else if (info.already_down) {
     $('tray-total').textContent = `${info.total} points`;
+  } else if (info.enough_to_go_down) {
+    $('tray-total').textContent = `${info.total} — enough to go down`;
   } else {
     $('tray-total').textContent = `${info.total} of the 41 you need`;
   }
@@ -501,16 +567,18 @@ function renderControls() {
       }));
     }
     if (discard && !view.you.is_down) {
+      // The card you take does not have to be part of what you go down with;
+      // it is yours either way. All that matters is that the melds reach 41.
       const ready = state.staged.length > 0 && info && info.ok && info.enough_to_go_down;
-      const taken = state.staged.flat().some((spec) => spec.card_id === discard.id);
-      holder.append(button(`Take ${label(discard)} and go down`, {
-        secondary: true,
-        disabled: !ready || !taken,
-        title: taken
-          ? 'Hold enough melds to reach 41 first'
-          : `Pick up ${label(discard)} and put it in a meld first`,
-        onClick: () => play({ action: 'take_discard', melds: state.staged })
-      }));
+      holder.append(button(
+        `Take ${label(discard)} and go down${info && info.ok ? ` (${info.total})` : ''}`,
+        {
+          secondary: true,
+          disabled: !ready,
+          title: ready ? '' : 'Set aside melds worth 41 or more first',
+          onClick: () => play({ action: 'take_discard', melds: state.staged })
+        }
+      ));
     }
   }
 
@@ -580,6 +648,7 @@ function renderSelection() {
 
 function render() {
   if (!state.view) return;
+  if (state.dragging) return;    // never rebuild the row out from under a held card
   renderTurnNote();
   renderTable();
   renderPiles();

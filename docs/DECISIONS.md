@@ -315,3 +315,22 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **The change:** `POST /advance` plays exactly one computer turn. The browser calls it on a timer, waiting about three quarters of a second plus a wobble, so a round of three does not tick past like a metronome. The name of whoever is thinking is shown while they do it.
 - **The bug this uncovered:** a computer holding only jokers could not move, and the old code returned with the turn still belonging to it. Every move the player made after that came back *"it is not your turn"*, with nothing on screen to explain why. A game that nobody can continue is now marked stuck, the log says what happened, and the player is told.
 - **This also supersedes D33**, and it is the shape Phase 3 needs: when the other seats hold real people the server genuinely cannot finish their turns, and a websocket replaces the timer. The move methods do not change; only who calls them.
+
+## D41. Melds you set aside stay set aside
+
+- **What was wrong:** every reply from the server emptied the tray. Setting a meld aside and then drawing a card threw the meld straight back into your hand, so melds could only ever be built inside a single half-turn. Going down needs 41 points, which often needs more than one meld, which often needs more than one turn.
+- **The cause:** `absorb`, which takes in a reply from the server, reset `staged` to empty along with everything else it resets. It was written when the tray was a scratchpad for one action.
+- **The rule now:** the tray empties when you break a meld up, when you press Start over, or when you play it. A meld is dropped automatically if its cards are no longer in your hand, which is exactly what playing it does — so playing needs no special case.
+- **The shape of the fix:** `keepWhatIsStillYours` filters the tray against the hand the server just sent, instead of trusting the browser to remember what happened. The server stays the authority; the browser only keeps what the server still agrees you are holding.
+
+## D42. The card you take does not have to be in the meld
+
+- **The bug:** "Take the discard and go down" stayed disabled unless the card being taken was inside one of the melds set aside.
+- **Why that was wrong:** the rule is that the discard becomes yours when you take it, and the melds you go down with need only be worth 41. Whether the taken card is among them is your business. The engine had this right (D19); the button did not.
+- **Worth noticing:** the engine was correct the whole time, and the rule was enforced twice — once properly, once by accident, in a disabled attribute. A rule written down in two places is a rule that will disagree with itself.
+
+## D43. A card you pick up follows your hand
+
+- **What was wrong:** the dragged card stayed in the row and jumped from slot to slot as the pointer passed each neighbour. It reordered correctly and felt nothing like holding a card.
+- **What it does now:** the card leaves the row, follows the pointer, and a dashed gap opens where it will land. The thing you are moving is under your finger and the place it will end up is visible before you commit.
+- **One new hazard, and the guard for it:** the computers now play on a timer, so a turn can finish mid-drag and rebuild the row with the held card inside it. `render` returns early while a drag is in progress, and runs once when the card is let go.

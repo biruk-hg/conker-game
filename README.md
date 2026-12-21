@@ -58,7 +58,8 @@ discard only if taking it lets you go down that same turn. To win, get rid of ev
 finish by discarding — your last card goes to the pile, never to the table. A joker may be
 discarded only as that last card, which wins the game.
 
-Your hand is yours: drag the cards into whatever order you like.
+Your hand is yours: pick a card up and move it anywhere. Melds you set aside stay set aside, so
+you can build up the 41 points you need over several turns.
 
 The full rules, written out precisely, are in [docs/RULES.md](docs/RULES.md).
 
