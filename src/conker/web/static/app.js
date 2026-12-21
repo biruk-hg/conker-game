@@ -463,8 +463,6 @@ function beginDrag(event, element, card) {
   let moved = false;
   let gap = null;
   let size = null;
-  let grabX = 0;
-  let grabY = 0;
 
   // The card rides above the finger rather than under it, so your hand is not
   // covering the thing you are trying to place, and so a card held over the
@@ -481,17 +479,19 @@ function beginDrag(event, element, card) {
 
   const cap = (value) => Math.max(-MAX_TILT, Math.min(MAX_TILT, value));
 
-  // Where the card sits is measured from the row it came out of, so it is
-  // placed by ordinary absolute positioning inside its own parent. It used to
-  // be positioned against the window instead, which needs the browser to agree
-  // about what a fixed element inside a 3D context is measured from, and not
-  // every browser does.
+  // The card is pinned where it already was and then moved by however far the
+  // pointer has moved. Nothing has to work out where in the card you took hold
+  // of it: whatever point was under your finger when you picked it up stays
+  // under your finger, however the card was turned in the fan.
+  //
+  // It also means the only thing changing each frame is a transform, which the
+  // browser can do without working out the page layout again. Reading the
+  // row's position every frame, as this used to, forces that work sixty times
+  // a second and the card drags behind the pointer.
   const paint = () => {
-    const row = hand.getBoundingClientRect();
-    element.style.left = `${at.x - row.left - grabX}px`;
-    element.style.top = `${at.y - row.top - grabY - LIFT_PX}px`;
     element.style.transform =
-      `perspective(1200px) rotateY(${lean.x.toFixed(2)}deg)`
+      `translate3d(${(at.x - startX).toFixed(1)}px, ${(at.y - startY - LIFT_PX).toFixed(1)}px, 0)`
+      + ` perspective(1200px) rotateY(${lean.x.toFixed(2)}deg)`
       + ` rotateX(${lean.y.toFixed(2)}deg)`
       + ` rotate(${(lean.x * -0.25 - 4).toFixed(2)}deg) scale(1.12)`;
   };
@@ -513,14 +513,18 @@ function beginDrag(event, element, card) {
   };
 
   const lift = () => {
-    const box = element.getBoundingClientRect();
-    // offsetWidth, not the rect: a card in the fan is turned, and its rect is
-    // the box around the turned card, which is wider than the card itself.
+    // offsetLeft and offsetTop, not the bounding rect: they are the card's
+    // place in the row, ignoring the turn the fan has given it. The rect is
+    // the box drawn round the turned card, which starts further left than the
+    // card does, and using it put the card slightly off from the pointer by an
+    // amount that changed with how far along the fan the card sat.
+    const homeLeft = element.offsetLeft;
+    const homeTop = element.offsetTop;
     size = { width: element.offsetWidth, height: element.offsetHeight };
-    grabX = startX - box.left;
-    grabY = startY - box.top;
     element.style.width = `${size.width}px`;
     element.style.height = `${size.height}px`;
+    element.style.left = `${homeLeft}px`;
+    element.style.top = `${homeTop}px`;
     // The card stays where it is in the DOM and is taken out of the flow
     // instead, so the row closes up behind it. It is never handed to another
     // element, which is the part that used to go wrong.

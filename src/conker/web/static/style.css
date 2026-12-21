@@ -555,6 +555,7 @@ button { font: inherit; cursor: pointer; }
   cursor: grabbing;
   pointer-events: none;
   transition: none;
+  will-change: transform;
   z-index: 999;
   box-shadow:
     0 0 0 2px var(--amber),
