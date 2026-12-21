@@ -364,7 +364,8 @@ function renderHand() {
  *    hand.
  */
 const DRAG_THRESHOLD = 5;
-const NEAR_THE_HAND = 70;      // how far above or below the row still counts as "in it"
+const NEAR_THE_HAND = 90;      // how far above or below the row still counts as "in it"
+const LIFT_PX = 40;            // how far above your finger the card rides
 const SHUFFLE_MS = 170;
 
 /* Move things about, then let everything that shifted slide from where it was
@@ -397,16 +398,25 @@ function beginDrag(event, element, card) {
   let moved = false;
   let gap = null;
   let size = null;
+  let layer = null;
   let grabX = 0;
   let grabY = 0;
 
+  // The card rides above the finger rather than under it, so your hand is not
+  // covering the thing you are trying to place, and so a card held over the
+  // row is plainly above the row rather than lost among it.
   const follow = (x, y) => {
-    element.style.left = `${x - grabX}px`;
-    element.style.top = `${y - grabY}px`;
+    element.style.transform =
+      `translate3d(${x - grabX}px, ${y - grabY - LIFT_PX}px, 0) rotate(-5deg) scale(1.12)`;
   };
 
   const lift = () => {
     size = element.getBoundingClientRect();
+    layer = document.getElementById('drag-layer') || Object.assign(
+      document.createElement('div'),
+      { id: 'drag-layer', className: 'drag-layer' }
+    );
+    if (!layer.parentElement) document.body.append(layer);
     grabX = startX - size.left;
     grabY = startY - size.top;
     element.style.width = `${size.width}px`;
@@ -415,7 +425,7 @@ function beginDrag(event, element, card) {
     // leaves behind close up straight away.
     slideCards(hand, () => {
       element.classList.add('dragging');
-      document.body.append(element);
+      layer.append(element);
     });
     follow(startX, startY);
     state.dragging = true;
@@ -473,13 +483,13 @@ function beginDrag(event, element, card) {
       else hand.prepend(element);
       if (gap) gap.remove();
       element.classList.remove('dragging');
-      element.style.left = '';
-      element.style.top = '';
+      element.style.transform = '';
       element.style.width = '';
       element.style.height = '';
     });
     state.dragging = false;
     rememberHandOrder();
+    render();   // rebuild from the hand the server sent, so nothing can go missing
   };
 
   window.addEventListener('pointermove', onMove);
