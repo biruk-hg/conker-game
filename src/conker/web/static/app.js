@@ -318,18 +318,40 @@ function sortedBySuit(cards) {
   });
 }
 
+/* Lay the hand out as a fan.
+ *
+ * Each card is turned a little, and the ones towards the ends sit lower, so
+ * the row curves the way a hand of cards does when you hold it. The numbers
+ * are kept small on purpose: a steep fan looks good in a screenshot and is
+ * miserable to read a rank off.
+ *
+ * The values go out as CSS custom properties rather than as a transform, so
+ * the stylesheet can add to them — the hover lift and the picked-up lift both
+ * build on --lift instead of overwriting it.
+ */
+function fanTheHand(cards) {
+  const count = cards.length;
+  if (count === 0) return;
+  const step = Math.min(2.4, 17 / Math.max(count, 1));   // degrees between cards
+  const depth = Math.min(11, count * 0.9);               // how far the ends drop
+  cards.forEach((element, index) => {
+    const across = count === 1 ? 0 : (index - (count - 1) / 2) / ((count - 1) / 2);
+    element.style.setProperty('--tilt', `${(across * step * (count - 1) / 2).toFixed(2)}deg`);
+    element.style.setProperty('--lift', `${(across * across * depth).toFixed(1)}px`);
+  });
+}
+
 function renderHand() {
   const view = state.view;
   $('hand-count').textContent = `(${view.you.hand.length})`;
   $('down-badge').hidden = !view.you.is_down;
   const hand = $('hand');
   const staged = new Set(state.staged.flat().map((spec) => spec.card_id));
-  hand.replaceChildren(...orderedHand()
+  const laid = orderedHand()
     .filter((card) => !staged.has(card.id))
-    .map((card, index) => {
+    .map((card) => {
       const element = cardElement(card, { standsFor: state.jokerRoles.get(card.id) });
       if (state.picked.has(card.id)) element.classList.add('picked');
-      element.style.animationDelay = `${index * 32}ms`;
       element.tabIndex = 0;
       element.addEventListener('pointerdown', (event) => beginDrag(event, element, card));
       element.addEventListener('keydown', (event) => {
@@ -339,7 +361,33 @@ function renderHand() {
         }
       });
       return element;
-    }));
+    });
+  hand.replaceChildren(...laid);
+  fanTheHand(laid);
+}
+
+/* Dealing: each card flies out of the deck into its place in the fan, one
+ * after another. The deck's position has to be measured, because it moves
+ * with the size of the window, so this cannot be a CSS keyframe. */
+function flyFromTheDeck() {
+  const deck = $('deck').getBoundingClientRect();
+  [...$('hand').children].forEach((card, index) => {
+    const seat = card.getBoundingClientRect();
+    const dx = deck.left - seat.left;
+    const dy = deck.top - seat.top;
+    card.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) rotate(-14deg) scale(.9)`, opacity: 0 },
+        { transform: childTransform(card), opacity: 1 }
+      ],
+      {
+        duration: 420,
+        delay: index * DEAL_STAGGER_MS,
+        easing: SETTLE,
+        fill: 'backwards'
+      }
+    );
+  });
 }
 
 /* Picking a card up.
@@ -366,7 +414,21 @@ function renderHand() {
 const DRAG_THRESHOLD = 5;
 const NEAR_THE_HAND = 90;      // how far above or below the row still counts as "in it"
 const LIFT_PX = 40;            // how far above your finger the card rides
-const SHUFFLE_MS = 170;
+const SHUFFLE_MS = 190;
+const SETTLE = 'cubic-bezier(.22, 1, .36, 1)';   // quick away, slow into place
+const DEAL_STAGGER_MS = 70;
+const TILT_PER_SPEED = 0.5;     // how much the card leans into the direction it is moving
+const MAX_TILT = 16;            // degrees, either way
+const TILT_EASE = 0.22;         // how fast the lean catches up with the pointer
+
+/* A card in the fan already carries a turn and a drop of its own. Any
+ * animation has to keep them, or the card snaps flat for the length of the
+ * animation and then jumps back. */
+function childTransform(child) {
+  const lift = child.style.getPropertyValue('--lift') || '0px';
+  const tilt = child.style.getPropertyValue('--tilt') || '0deg';
+  return `translateY(${lift}) rotate(${tilt})`;
+}
 
 /* Move things about, then let everything that shifted slide from where it was
  * to where it now is. Measure, change, measure, animate the difference: the
@@ -382,8 +444,11 @@ function slideCards(hand, change) {
     const dy = before.top - now.top;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
     child.animate(
-      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
-      { duration: SHUFFLE_MS, easing: 'cubic-bezier(.2,.7,.3,1)' }
+      [
+        { transform: `translate(${dx}px, ${dy}px) ${childTransform(child)}` },
+        { transform: childTransform(child) }
+      ],
+      { duration: SHUFFLE_MS, easing: SETTLE }
     );
   }
 }
@@ -405,9 +470,39 @@ function beginDrag(event, element, card) {
   // The card rides above the finger rather than under it, so your hand is not
   // covering the thing you are trying to place, and so a card held over the
   // row is plainly above the row rather than lost among it.
-  const follow = (x, y) => {
+  //
+  // It also leans into whichever way it is being moved, and straightens up
+  // again when it stops, the way a light piece of card would against the air.
+  // The lean chases the pointer rather than matching it exactly, which is
+  // what keeps it from twitching on every small movement.
+  let at = { x: startX, y: startY };
+  let lean = { x: 0, y: 0 };
+  let want = { x: 0, y: 0 };
+  let frame = 0;
+
+  const cap = (value) => Math.max(-MAX_TILT, Math.min(MAX_TILT, value));
+
+  const paint = () => {
     element.style.transform =
-      `translate3d(${x - grabX}px, ${y - grabY - LIFT_PX}px, 0) rotate(-5deg) scale(1.12)`;
+      `translate3d(${at.x - grabX}px, ${at.y - grabY - LIFT_PX}px, 0)`
+      + ` rotateY(${lean.x.toFixed(2)}deg) rotateX(${lean.y.toFixed(2)}deg)`
+      + ` rotate(${(lean.x * -0.25 - 4).toFixed(2)}deg) scale(1.12)`;
+  };
+
+  const tick = () => {
+    lean.x += (want.x - lean.x) * TILT_EASE;
+    lean.y += (want.y - lean.y) * TILT_EASE;
+    want.x *= 0.82;                      // with no new movement the lean falls away
+    want.y *= 0.82;
+    paint();
+    frame = requestAnimationFrame(tick);
+  };
+
+  const follow = (x, y) => {
+    want.x = cap((x - at.x) * TILT_PER_SPEED);
+    want.y = cap((at.y - y) * TILT_PER_SPEED);
+    at = { x, y };
+    paint();
   };
 
   const lift = () => {
@@ -428,7 +523,9 @@ function beginDrag(event, element, card) {
       layer.append(element);
     });
     follow(startX, startY);
+    hand.classList.add('holding');
     state.dragging = true;
+    frame = requestAnimationFrame(tick);
   };
 
   const nearTheHand = (y) => {
@@ -487,14 +584,32 @@ function beginDrag(event, element, card) {
       element.style.width = '';
       element.style.height = '';
     });
+    cancelAnimationFrame(frame);
+    hand.classList.remove('holding');
     state.dragging = false;
     rememberHandOrder();
     render();   // rebuild from the hand the server sent, so nothing can go missing
+    settle($('hand').querySelector(`[data-id="${card.id}"]`));
   };
 
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', stop);
   window.addEventListener('pointercancel', stop);
+}
+
+/* A card that has just landed gives a small bounce and turns the last few
+ * degrees into line, instead of stopping dead. */
+function settle(element) {
+  if (!element) return;
+  const home = childTransform(element);
+  element.animate(
+    [
+      { transform: `${home} rotate(-4deg) scale(1.09)`, offset: 0 },
+      { transform: `${home} rotate(1deg) scale(.985)`, offset: 0.55 },
+      { transform: home, offset: 1 }
+    ],
+    { duration: 320, easing: SETTLE }
+  );
 }
 
 /* Which card should the space open in front of? The hand wraps onto more than
@@ -898,8 +1013,7 @@ async function deal() {
     $('table').hidden = false;
     state.handOrder = sortedBySuit(data.view.you.hand).map((card) => card.id);
     absorb(data);
-    $('hand').classList.add('dealing');
-    setTimeout(() => $('hand').classList.remove('dealing'), 900);
+    flyFromTheDeck();
   } catch (problem) {
     say(problem.message, true);
   } finally {
