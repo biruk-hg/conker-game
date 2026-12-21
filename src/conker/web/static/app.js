@@ -463,6 +463,10 @@ function beginDrag(event, element, card) {
   let moved = false;
   let gap = null;
   let size = null;
+  let grabX = 0;
+  let grabY = 0;
+  let rowLeft = 0;
+  let rowTop = 0;
 
   // The card rides above the finger rather than under it, so your hand is not
   // covering the thing you are trying to place, and so a card held over the
@@ -479,19 +483,25 @@ function beginDrag(event, element, card) {
 
   const cap = (value) => Math.max(-MAX_TILT, Math.min(MAX_TILT, value));
 
-  // The card is pinned where it already was and then moved by however far the
-  // pointer has moved. Nothing has to work out where in the card you took hold
-  // of it: whatever point was under your finger when you picked it up stays
-  // under your finger, however the card was turned in the fan.
+  // The card is moved with left and top, and only turned with a transform.
   //
-  // It also means the only thing changing each frame is a transform, which the
-  // browser can do without working out the page layout again. Reading the
-  // row's position every frame, as this used to, forces that work sixty times
-  // a second and the card drags behind the pointer.
+  // It was briefly moved with translate3d instead, which reads better on
+  // paper: the browser can shift a thing about without working out the page
+  // layout again. In Chrome it then stopped being drawn at all. Everything
+  // else carried on working — the row closed up, the space opened in the
+  // right place — so the card was in the right place and simply never
+  // painted. Moving a thing with a 3D transform hands it to the part of the
+  // browser that draws layers separately, and that is a part worth staying
+  // out of for a card game.
+  //
+  // The row's position is measured once, when the card is picked up, rather
+  // than on every frame. Reading it back out of the page sixty times a second
+  // was the real cost, not the left and top.
   const paint = () => {
+    element.style.left = `${(at.x - rowLeft - grabX).toFixed(1)}px`;
+    element.style.top = `${(at.y - rowTop - grabY - LIFT_PX).toFixed(1)}px`;
     element.style.transform =
-      `translate3d(${(at.x - startX).toFixed(1)}px, ${(at.y - startY - LIFT_PX).toFixed(1)}px, 0)`
-      + ` perspective(1200px) rotateY(${lean.x.toFixed(2)}deg)`
+      `perspective(1200px) rotateY(${lean.x.toFixed(2)}deg)`
       + ` rotateX(${lean.y.toFixed(2)}deg)`
       + ` rotate(${(lean.x * -0.25 - 4).toFixed(2)}deg) scale(1.12)`;
   };
@@ -513,18 +523,20 @@ function beginDrag(event, element, card) {
   };
 
   const lift = () => {
-    // offsetLeft and offsetTop, not the bounding rect: they are the card's
-    // place in the row, ignoring the turn the fan has given it. The rect is
-    // the box drawn round the turned card, which starts further left than the
-    // card does, and using it put the card slightly off from the pointer by an
-    // amount that changed with how far along the fan the card sat.
-    const homeLeft = element.offsetLeft;
-    const homeTop = element.offsetTop;
+    // Where you took hold of the card is measured against offsetLeft and
+    // offsetTop — the card's place in the row, ignoring the turn the fan has
+    // given it. Measuring against its bounding rect instead, as this once
+    // did, uses the box drawn *round* the turned card, which starts further
+    // left than the card does; the card then sat off to one side by an amount
+    // that changed with how far along the fan it was.
+    const row = hand.getBoundingClientRect();
+    rowLeft = row.left;
+    rowTop = row.top;
+    grabX = startX - (rowLeft + element.offsetLeft);
+    grabY = startY - (rowTop + element.offsetTop);
     size = { width: element.offsetWidth, height: element.offsetHeight };
     element.style.width = `${size.width}px`;
     element.style.height = `${size.height}px`;
-    element.style.left = `${homeLeft}px`;
-    element.style.top = `${homeTop}px`;
     // The card stays where it is in the DOM and is taken out of the flow
     // instead, so the row closes up behind it. It is never handed to another
     // element, which is the part that used to go wrong.
