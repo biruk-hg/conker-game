@@ -334,3 +334,15 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **What was wrong:** the dragged card stayed in the row and jumped from slot to slot as the pointer passed each neighbour. It reordered correctly and felt nothing like holding a card.
 - **What it does now:** the card leaves the row, follows the pointer, and a dashed gap opens where it will land. The thing you are moving is under your finger and the place it will end up is visible before you commit.
 - **One new hazard, and the guard for it:** the computers now play on a timer, so a turn can finish mid-drag and rebuild the row with the held card inside it. `render` returns early while a drag is in progress, and runs once when the card is let go.
+
+## D44. The pile card has to count towards the meld it is going into
+
+- **What was wrong:** the card on the discard pile could not be taken at all when you were not yet down, however good your hand was.
+- **Why:** to take it before going down you must go down with melds worth 41, and to use the pile card in one of those melds you pick it up along with cards from your hand. But the button that sets a meld aside counted only the cards from your hand. Two hand cards plus the pile card is a meld of three; the button saw two and never appeared.
+- **The lesson in it:** the count and the thing being counted had drifted apart. `pickedInHand` deliberately leaves out the pile card, because a card you have not taken yet cannot be discarded or added to a meld on the table — that part was right. It was being used for a third question, "is this enough for a meld", where the answer is different. The fix is a second function with a name that says which question it answers, not a flag on the first.
+
+## D45. A card you pick up should move the others, not leave a hole
+
+- **What was wrong:** lifting a card left a hole where it had been, and the hole followed the pointer around. Correct, and it felt like nothing.
+- **How it behaves now:** lift a card and the rest close the space at once. Move it over the row and a space opens where it would land. Move it away and the row closes again. Let go over the table and the card goes back where it came from, because a card you are holding should never be lost by dropping it in the wrong place.
+- **How the sliding is done:** measure where everything is, make the change, measure again, then animate each card from where it was to where it now is. The browser works out the layout and the animation only plays back the difference. It is about twenty lines and it is the whole reason the row feels like it is answering you — the same code without it reads as cards teleporting.

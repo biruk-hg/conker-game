@@ -344,16 +344,16 @@ function renderHand() {
 
 /* Picking a card up.
  *
- * The card leaves the row and follows your finger, and a gap opens where it
- * would land if you let go. That is the whole trick: the thing you are moving
- * is under your hand, and the place it will end up is visible before you
- * commit to it.
+ * The card leaves the row and follows your finger. The cards it left behind
+ * close the space immediately, and a space opens wherever you are hovering,
+ * so the row answers the card instead of holding a hole open for it. Let go
+ * away from your hand and the card goes back where it came from.
  *
- * The first version of this left the card in the row and re-inserted it as
- * the pointer passed each neighbour. It worked, but the card jumped from slot
- * to slot instead of moving, so it never felt like holding a card.
+ * Every one of those shuffles is animated by `slideCards` below. Without the
+ * animation the same code reads as cards teleporting, which is what made the
+ * first two attempts at this feel wrong.
  *
- * Two things are worth knowing about the code:
+ * Two things that are not obvious from the code:
  *
  * 1. The listeners go on the window, not on the card. Moving a node in the
  *    DOM detaches it for an instant, and the browser drops pointer capture
@@ -364,6 +364,28 @@ function renderHand() {
  *    hand.
  */
 const DRAG_THRESHOLD = 5;
+const NEAR_THE_HAND = 70;      // how far above or below the row still counts as "in it"
+const SHUFFLE_MS = 170;
+
+/* Move things about, then let everything that shifted slide from where it was
+ * to where it now is. Measure, change, measure, animate the difference: the
+ * browser does the layout and we only play back the change. */
+function slideCards(hand, change) {
+  const was = new Map([...hand.children].map((child) => [child, child.getBoundingClientRect()]));
+  change();
+  for (const child of hand.children) {
+    const before = was.get(child);
+    if (!before) continue;
+    const now = child.getBoundingClientRect();
+    const dx = before.left - now.left;
+    const dy = before.top - now.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    child.animate(
+      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
+      { duration: SHUFFLE_MS, easing: 'cubic-bezier(.2,.7,.3,1)' }
+    );
+  }
+}
 
 function beginDrag(event, element, card) {
   if (event.button !== undefined && event.button !== 0) return;
@@ -371,8 +393,10 @@ function beginDrag(event, element, card) {
   const hand = $('hand');
   const startX = event.clientX;
   const startY = event.clientY;
+  const cameAfter = element.previousElementSibling;   // so it can be put back
   let moved = false;
   let gap = null;
+  let size = null;
   let grabX = 0;
   let grabY = 0;
 
@@ -382,22 +406,44 @@ function beginDrag(event, element, card) {
   };
 
   const lift = () => {
-    const box = element.getBoundingClientRect();
-    grabX = startX - box.left;
-    grabY = startY - box.top;
-
-    gap = document.createElement('div');
-    gap.className = 'card-gap';
-    gap.style.width = `${box.width}px`;
-    gap.style.height = `${box.height}px`;
-    hand.insertBefore(gap, element);
-
-    element.style.width = `${box.width}px`;
-    element.style.height = `${box.height}px`;
-    element.classList.add('dragging');
-    document.body.append(element);      // out of the row, so it can go anywhere
+    size = element.getBoundingClientRect();
+    grabX = startX - size.left;
+    grabY = startY - size.top;
+    element.style.width = `${size.width}px`;
+    element.style.height = `${size.height}px`;
+    // Out of the row and onto the page, so it can go anywhere. The cards it
+    // leaves behind close up straight away.
+    slideCards(hand, () => {
+      element.classList.add('dragging');
+      document.body.append(element);
+    });
     follow(startX, startY);
     state.dragging = true;
+  };
+
+  const nearTheHand = (y) => {
+    const row = hand.getBoundingClientRect();
+    return y > row.top - NEAR_THE_HAND && y < row.bottom + NEAR_THE_HAND;
+  };
+
+  const openSpace = (x, y) => {
+    if (!gap) {
+      gap = document.createElement('div');
+      gap.className = 'card-gap';
+      gap.style.width = `${size.width}px`;
+      gap.style.height = `${size.height}px`;
+    }
+    const before = cardAfterPointer(hand, gap, x, y);
+    if (gap.parentElement === hand && before === gap.nextSibling) return;
+    slideCards(hand, () => {
+      if (before) hand.insertBefore(gap, before);
+      else hand.append(gap);
+    });
+  };
+
+  const closeSpace = () => {
+    if (!gap || gap.parentElement !== hand) return;
+    slideCards(hand, () => gap.remove());
   };
 
   const onMove = (move) => {
@@ -407,10 +453,8 @@ function beginDrag(event, element, card) {
       lift();
     }
     follow(move.clientX, move.clientY);
-    const before = cardAfterPointer(hand, gap, move.clientX, move.clientY);
-    if (before === gap.nextSibling) return;       // the gap is already there
-    if (before) hand.insertBefore(gap, before);
-    else hand.append(gap);
+    if (nearTheHand(move.clientY)) openSpace(move.clientX, move.clientY);
+    else closeSpace();
   };
 
   const stop = () => {
@@ -421,16 +465,21 @@ function beginDrag(event, element, card) {
       togglePick(card);
       return;
     }
-    hand.insertBefore(element, gap);
-    gap.remove();
-    element.classList.remove('dragging');
-    element.style.left = '';
-    element.style.top = '';
-    element.style.width = '';
-    element.style.height = '';
+    // Where it lands: the space being held open, or else back where it was.
+    // A card dropped over the table is not lost, it simply goes home.
+    slideCards(hand, () => {
+      if (gap && gap.parentElement === hand) hand.insertBefore(element, gap);
+      else if (cameAfter && cameAfter.parentElement === hand) cameAfter.after(element);
+      else hand.prepend(element);
+      if (gap) gap.remove();
+      element.classList.remove('dragging');
+      element.style.left = '';
+      element.style.top = '';
+      element.style.width = '';
+      element.style.height = '';
+    });
     state.dragging = false;
     rememberHandOrder();
-    render();                                      // catch up on anything missed
   };
 
   window.addEventListener('pointermove', onMove);
@@ -438,8 +487,8 @@ function beginDrag(event, element, card) {
   window.addEventListener('pointercancel', stop);
 }
 
-/* Which card should the gap sit in front of? The hand wraps onto more than one
- * row, so a card on a lower row always comes later, and within a row it is
+/* Which card should the space open in front of? The hand wraps onto more than
+ * one row, so a card on a lower row always comes later, and within a row it is
  * decided by the middle of each card. */
 function cardAfterPointer(hand, gap, x, y) {
   for (const child of hand.children) {
@@ -517,6 +566,19 @@ function pickedInHand() {
   return pickedCards().filter((card) => !staged.has(card.id) && card.id !== discardTopId());
 }
 
+/* The cards a meld could be built from right now.
+ *
+ * That is your hand plus, if you have picked it up, the card on top of the
+ * discard pile. Leaving the discard out of this count was why a meld of two
+ * hand cards and the card you wanted to take could never be set aside: the
+ * button that sets it aside wants three cards and only ever saw two. Without
+ * that, there was no way to take the pile card at all.
+ */
+function pickedForMeld() {
+  const fromHand = pickedInHand();
+  return state.picked.has(discardTopId()) ? fromHand.concat(state.view.discard_top) : fromHand;
+}
+
 function discardTopId() {
   return state.view.discard_top ? state.view.discard_top.id : null;
 }
@@ -583,7 +645,7 @@ function renderControls() {
   }
 
   if (view.phase === 'action' || view.phase === 'draw') {
-    if (picked.length >= 3) {
+    if (pickedForMeld().length >= 3) {
       holder.append(button('Hold as a meld', {
         secondary: true,
         onClick: holdAsMeld,
@@ -674,9 +736,7 @@ function togglePick(card) {
 }
 
 async function holdAsMeld() {
-  const cards = pickedInHand().concat(
-    state.picked.has(discardTopId()) ? [state.view.discard_top] : []
-  );
+  const cards = pickedForMeld();
   const jokers = cards.filter((card) => card.is_joker && !state.jokerRoles.has(card.id));
   for (const joker of jokers) {
     const role = await askAboutJoker(joker, cards);
