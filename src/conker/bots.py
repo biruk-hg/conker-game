@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from .cards import RANKS, SUITS
 from .game import DOWN_VALUE, Game, IllegalMove, Phase
-from .melds import RUN, Slot, make_meld, meld_value
+from .melds import RUN, SET, Slot, make_meld, meld_value
 
 RANK_OF_NUMBER = {1: "A", 11: "J", 12: "Q", 13: "K", 14: "A"}
 
@@ -19,7 +19,11 @@ RANK_OF_NUMBER = {1: "A", 11: "J", 12: "Q", 13: "K", 14: "A"}
 
 
 def candidate_melds(hand):
-    """Every four of a kind and every run of 3 or more made only of normal cards."""
+    """Every set and every run of 3 or more, made only of normal cards.
+
+    A set of three is offered as well as the four, because three may be all
+    the hand has, and because the four is worth more when it is there.
+    """
     naturals = [card for card in hand if not card.is_joker]
     found = []
     for rank in RANKS:
@@ -29,6 +33,8 @@ def candidate_melds(hand):
                 by_suit.setdefault(card.suit, card)
         if len(by_suit) == 4:
             found.append([Slot.natural(card) for card in by_suit.values()])
+        if len(by_suit) >= 3:
+            found.append([Slot.natural(card) for card in list(by_suit.values())[:3]])
     for suit in SUITS:
         by_rank = {card.rank: card for card in naturals if card.suit == suit}
         for order in (list(RANKS), list(RANKS[1:]) + ["A"]):  # ace low, then ace high
@@ -81,10 +87,16 @@ def play_what_it_can(game, me, rng):
         return
     for spec in candidate_melds(player.hand):
         try_move(game.lay_melds, me, [spec])
+    # Add single cards to melds already on the table: either end of a run, or
+    # the missing suit of a three of a kind.
     for index in range(len(game.table)):
         for card in list(player.hand):
+            if card.is_joker:
+                continue
             meld = game.table[index].meld
-            if card.is_joker or meld.kind != RUN or card.suit != meld.slots[0].suit:
+            if meld.kind == RUN and card.suit != meld.slots[0].suit:
+                continue
+            if meld.kind == SET and card.rank != meld.slots[0].rank:
                 continue
             try_move(game.extend_meld, me, index, [Slot.natural(card)])
     for index in range(len(game.table)):
@@ -98,7 +110,11 @@ def play_what_it_can(game, me, rng):
     for joker in [card for card in player.hand if card.is_joker]:
         for index in range(len(game.table)):
             meld = game.table[index].meld
-            if meld.kind != RUN:
+            if meld.kind == SET:
+                missing = [s for s in SUITS if s not in {slot.suit for slot in meld.slots}]
+                if missing:
+                    try_move(game.extend_meld, me, index,
+                             [Slot.joker(joker, meld.slots[0].rank, missing[0])])
                 continue
             for number in (meld.numbers[-1] + 1, meld.numbers[0] - 1):
                 if not 1 <= number <= 14:
