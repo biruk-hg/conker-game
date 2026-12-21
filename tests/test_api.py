@@ -77,11 +77,23 @@ def move(client, game_id, **payload):
     return client.post(f"/api/games/{game_id}/move", json=payload)
 
 
+def advance_to_you(client, gid, view):
+    """Play computer turns, one request each, until it is your turn again."""
+    for _ in range(40):
+        if view["your_turn"] or view["is_over"] or view["stuck"]:
+            return view
+        response = client.post(f"/api/games/{gid}/advance")
+        assert response.status_code == 200, response.text
+        view = response.json()["view"]
+    raise AssertionError("the computers never handed the turn back")
+
+
 def test_an_illegal_move_is_a_400_with_a_readable_reason(client):
     body = new_game(client)
     gid = body["game_id"]
+    view = advance_to_you(client, gid, body["view"])
     # On the first turn the starter may only discard, so drawing is refused.
-    if body["view"]["phase"] == "discard_only":
+    if view["phase"] == "discard_only":
         response = move(client, gid, action="draw")
         assert response.status_code == 400
         assert "discard" in response.json()["detail"].lower()
@@ -94,17 +106,6 @@ def test_an_illegal_move_changes_nothing(client):
     move(client, gid, action="discard", card_id=999999)
     after = client.get(f"/api/games/{gid}").json()["view"]
     assert before == after
-
-
-def advance_to_you(client, gid, view):
-    """Play computer turns, one request each, until it is your turn again."""
-    for _ in range(40):
-        if view["your_turn"] or view["is_over"] or view["stuck"]:
-            return view
-        response = client.post(f"/api/games/{gid}/advance")
-        assert response.status_code == 200, response.text
-        view = response.json()["view"]
-    raise AssertionError("the computers never handed the turn back")
 
 
 def test_advance_plays_exactly_one_computer_turn(client):
