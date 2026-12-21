@@ -252,7 +252,7 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **Why it is safe:** the engine validates before it mutates (D-earlier), so a refused move leaves the game exactly as it was. `test_an_illegal_move_changes_nothing` compares the whole view before and after.
 - **What is not done:** the server never quietly corrects a bad move into a good one. If the browser asks for something impossible, that is a bug in the browser and it should be visible.
 
-## D33. The computers play inside your request
+## D33. The computers play inside your request  **[replaced by D40]**
 
 - **The problem:** after you discard, two or three computer players have to take their turns. Doing that in the background means the browser has to poll, or hold a socket open, to find out when it is your turn again.
 - **The decision:** the server plays all the computer turns before it answers, so every response hands back a game where it is your turn.
@@ -300,3 +300,18 @@ Entries marked **[confirm]** are guesses about your rules. They are also listed 
 - **Why it is better than a cleverer solver:** cells cannot overlap. There is no collision code at all now, and nothing to tune.
 - **On a phone** the same markup becomes a single column, one full-width row per player, because the side cells of a grid on a 390px screen are about a hundred pixels wide and cut a long run in half.
 - **How it is checked:** a script opens the game at eleven combinations of window size and seat count, plays sixty turns, and asserts that no two things on the table overlap and nothing is cut off. That is cheaper than looking at eleven screenshots, and it will not get bored.
+
+## D39. A set is three or four cards, and the bot had to be told
+
+- **The rule:** three cards of one rank in three different suits is a meld, and it can be grown to four later by anyone who is down. A four of a kind is full.
+- **Counted by suit, not by card:** at four seats and up there are two or three decks in play, so a hand can hold the nine of spades twice. Two nines of spades are still two nines of spades, so the check is on the set of suits, not on the number of cards.
+- **What this did to the bot, and what it taught:** the simulator started leaving games unfinished, which looked like a rules bug. It was not. The table filled up with three-card sets, and the bot only ever tried to extend *runs*, because until now runs were the only thing that could be extended. A player left holding one odd card could never place it. The bot now tries sets too.
+- **What was left over:** a few two- and three-player games still end with nobody able to move. Both players are down to one card that fits nothing, and neither can ever gather the three cards a new meld needs, because every turn ends in a discard. That is a real position, not a broken one — a stronger player would hold a pair back instead of laying everything down the moment it was legal. `test_nearly_every_game_finishes` allows for it rather than pretending it cannot happen.
+
+## D40. The computers play one turn per request
+
+- **The problem you hit:** the computers' moves arrived too fast to see. Cards were simply somewhere else.
+- **Why it was like that:** the server played every computer turn inside whichever request you had just sent, so one response carried a whole round. That was a deliberate choice (D33) to avoid polling, and it was wrong for a game people watch.
+- **The change:** `POST /advance` plays exactly one computer turn. The browser calls it on a timer, waiting about three quarters of a second plus a wobble, so a round of three does not tick past like a metronome. The name of whoever is thinking is shown while they do it.
+- **The bug this uncovered:** a computer holding only jokers could not move, and the old code returned with the turn still belonging to it. Every move the player made after that came back *"it is not your turn"*, with nothing on screen to explain why. A game that nobody can continue is now marked stuck, the log says what happened, and the player is told.
+- **This also supersedes D33**, and it is the shape Phase 3 needs: when the other seats hold real people the server genuinely cannot finish their turns, and a websocket replaces the timer. The move methods do not change; only who calls them.
