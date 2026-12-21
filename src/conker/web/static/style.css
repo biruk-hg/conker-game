@@ -464,7 +464,10 @@ button { font: inherit; cursor: pointer; }
 
 /* ───────────────── your hand ───────────────── */
 
+/* Above the move list, so a card carried that far is still drawn on top. */
 .you {
+  position: relative;
+  z-index: 5;
   grid-area: you;
   padding: .5rem 1.25rem 1.25rem;
   min-width: 0;
@@ -494,12 +497,12 @@ button { font: inherit; cursor: pointer; }
    angle and drop are worked out per card in app.js and arrive as --tilt and
    --lift, so the transform here stays one line. */
 .hand {
+  position: relative;      /* a carried card is placed against this */
   display: flex;
   flex-wrap: wrap;
   gap: .3rem;
   min-height: calc(var(--card-h) + 1rem);
   padding-top: 1rem;
-  perspective: 1100px;
 }
 
 .hand .card {
@@ -537,26 +540,22 @@ button { font: inherit; cursor: pointer; }
 
 /* The card being held rides in its own layer above everything, so no part of
    the table can ever paint over it. */
-.drag-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  pointer-events: none;
-  perspective: 1200px;
-}
+/* A card being carried has to read as held: well clear of the row, tilted,
+   and throwing a shadow onto the table. Sitting at the same height as the
+   other cards made it look like one of them, which is how a card you are
+   holding manages to look like a card you have lost.
 
-/* It has to read as held: well clear of the row, tilted, and throwing a
-   shadow onto the table. Sitting at the same height as the other cards made
-   it look like one of them, which is how a card you are holding manages to
-   look like a card you have lost. */
+   It is positioned inside the row it came out of, not against the window.
+   Absolute positioning in an ordinary parent is the least surprising thing
+   a browser can be asked to do; a fixed element inside a 3D context is one
+   of the most. */
 .card.dragging {
-  position: fixed;
-  top: 0;
-  left: 0;
+  position: absolute;
   margin: 0;
   cursor: grabbing;
   pointer-events: none;
   transition: none;
+  z-index: 999;
   box-shadow:
     0 0 0 2px var(--amber),
     0 2px 4px rgba(0, 0, 0, .35),

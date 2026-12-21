@@ -463,7 +463,6 @@ function beginDrag(event, element, card) {
   let moved = false;
   let gap = null;
   let size = null;
-  let layer = null;
   let grabX = 0;
   let grabY = 0;
 
@@ -482,10 +481,18 @@ function beginDrag(event, element, card) {
 
   const cap = (value) => Math.max(-MAX_TILT, Math.min(MAX_TILT, value));
 
+  // Where the card sits is measured from the row it came out of, so it is
+  // placed by ordinary absolute positioning inside its own parent. It used to
+  // be positioned against the window instead, which needs the browser to agree
+  // about what a fixed element inside a 3D context is measured from, and not
+  // every browser does.
   const paint = () => {
+    const row = hand.getBoundingClientRect();
+    element.style.left = `${at.x - row.left - grabX}px`;
+    element.style.top = `${at.y - row.top - grabY - LIFT_PX}px`;
     element.style.transform =
-      `translate3d(${at.x - grabX}px, ${at.y - grabY - LIFT_PX}px, 0)`
-      + ` rotateY(${lean.x.toFixed(2)}deg) rotateX(${lean.y.toFixed(2)}deg)`
+      `perspective(1200px) rotateY(${lean.x.toFixed(2)}deg)`
+      + ` rotateX(${lean.y.toFixed(2)}deg)`
       + ` rotate(${(lean.x * -0.25 - 4).toFixed(2)}deg) scale(1.12)`;
   };
 
@@ -506,22 +513,18 @@ function beginDrag(event, element, card) {
   };
 
   const lift = () => {
-    size = element.getBoundingClientRect();
-    layer = document.getElementById('drag-layer') || Object.assign(
-      document.createElement('div'),
-      { id: 'drag-layer', className: 'drag-layer' }
-    );
-    if (!layer.parentElement) document.body.append(layer);
-    grabX = startX - size.left;
-    grabY = startY - size.top;
+    const box = element.getBoundingClientRect();
+    // offsetWidth, not the rect: a card in the fan is turned, and its rect is
+    // the box around the turned card, which is wider than the card itself.
+    size = { width: element.offsetWidth, height: element.offsetHeight };
+    grabX = startX - box.left;
+    grabY = startY - box.top;
     element.style.width = `${size.width}px`;
     element.style.height = `${size.height}px`;
-    // Out of the row and onto the page, so it can go anywhere. The cards it
-    // leaves behind close up straight away.
-    slideCards(hand, () => {
-      element.classList.add('dragging');
-      layer.append(element);
-    });
+    // The card stays where it is in the DOM and is taken out of the flow
+    // instead, so the row closes up behind it. It is never handed to another
+    // element, which is the part that used to go wrong.
+    slideCards(hand, () => element.classList.add('dragging'));
     follow(startX, startY);
     hand.classList.add('holding');
     state.dragging = true;
@@ -581,6 +584,8 @@ function beginDrag(event, element, card) {
       if (gap) gap.remove();
       element.classList.remove('dragging');
       element.style.transform = '';
+      element.style.left = '';
+      element.style.top = '';
       element.style.width = '';
       element.style.height = '';
     });
@@ -617,7 +622,7 @@ function settle(element) {
  * decided by the middle of each card. */
 function cardAfterPointer(hand, gap, x, y) {
   for (const child of hand.children) {
-    if (child === gap) continue;
+    if (child === gap || child.classList.contains('dragging')) continue;
     const box = child.getBoundingClientRect();
     if (y < box.bottom && (y < box.top || x < box.left + box.width / 2)) return child;
   }
