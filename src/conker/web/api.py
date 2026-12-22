@@ -337,4 +337,28 @@ def home() -> FileResponse:
     return FileResponse(STATIC / "index.html")
 
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+class FreshStatic(StaticFiles):
+    """Static files a browser must check with us before reusing.
+
+    Without this the browser decides for itself how long it may keep a copy,
+    and it can go on using an old stylesheet for hours. That is not a
+    theoretical worry: a stale stylesheet here once left the page running new
+    JavaScript against old CSS, and a card being dragged kept its place in the
+    row while being drawn somewhere else entirely.
+
+    `no-cache` does not mean "do not store". The browser still keeps the file
+    and still asks us whether its copy is current; when it is, the answer is a
+    304 with no body. The cost is one small request per file per load, which is
+    nothing next to serving someone a page that is half an old version.
+    """
+
+    def is_not_modified(self, response_headers, request_headers) -> bool:
+        return super().is_not_modified(response_headers, request_headers)
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/static", FreshStatic(directory=STATIC), name="static")

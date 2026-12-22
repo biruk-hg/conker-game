@@ -537,6 +537,16 @@ function beginDrag(event, element, card) {
     size = { width: element.offsetWidth, height: element.offsetHeight };
     element.style.width = `${size.width}px`;
     element.style.height = `${size.height}px`;
+    // Taking the card out of the row is part of what dragging *is*, so the
+    // code that does the dragging sets it, rather than leaving it to a
+    // stylesheet rule that has to arrive and has to win.
+    //
+    // This is not belt and braces. A browser running one old stylesheet showed
+    // exactly what happens without it: a card positioned `relative` keeps its
+    // place in the row while being drawn somewhere else, so the hand has a
+    // hole in it and the card is nowhere near the pointer.
+    element.style.position = 'absolute';
+    element.style.zIndex = '999';
     // The card stays where it is in the DOM and is taken out of the flow
     // instead, so the row closes up behind it. It is never handed to another
     // element, which is the part that used to go wrong.
@@ -599,6 +609,8 @@ function beginDrag(event, element, card) {
       else hand.prepend(element);
       if (gap) gap.remove();
       element.classList.remove('dragging');
+      element.style.position = '';
+      element.style.zIndex = '';
       element.style.transform = '';
       element.style.left = '';
       element.style.top = '';

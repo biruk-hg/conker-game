@@ -332,3 +332,16 @@ def test_a_forgotten_game_says_so_instead_of_crashing(client):
     response = client.get(f"/api/games/{first}")
     assert response.status_code == 404
     assert "new one" in response.json()["detail"]
+
+
+def test_static_files_must_be_checked_before_they_are_reused(client):
+    """A browser holding an old stylesheet runs new JavaScript against old CSS.
+
+    That is not hypothetical: it once left a dragged card keeping its place in
+    the row while being drawn somewhere else, because the rule that takes it
+    out of the row had not arrived.
+    """
+    for path in ("/static/style.css", "/static/app.js"):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        assert response.headers.get("cache-control") == "no-cache", path
